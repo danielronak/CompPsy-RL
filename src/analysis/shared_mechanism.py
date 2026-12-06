@@ -218,7 +218,7 @@ def analyze_shared_mechanism(results_dir: str = "results/cross_experiment_analys
     x_vals1 = np.linspace(min(stale_4_1), max(stale_4_1), 100)
     axes[0].plot(x_vals1, m1 * x_vals1 + b1, color="#264653", linewidth=2.5,
                  label=f"Linear Fit (r = {r_4_1:.3f})")
-    axes[0].set_title("Exp 4.1 (Cognitive Dissonance):\nRejected Arm Staleness vs. Value Divergence",
+    axes[0].set_title("Exp 1 (Cognitive Dissonance):\nRejected Arm Staleness vs. Value Divergence",
                       fontsize=11, fontweight="bold")
     axes[0].set_xlabel("Rejected Arm Staleness (Steps Since Last Pull)")
     axes[0].set_ylabel("Excess Value Divergence Q(chosen) - Q(rejected)")
@@ -236,14 +236,14 @@ def analyze_shared_mechanism(results_dir: str = "results/cross_experiment_analys
     x_vals2 = np.linspace(min(all_k_stale), max(all_k_stale), 100)
     axes[1].plot(x_vals2, m2 * x_vals2 + b2, color="black", linestyle="--", linewidth=1.5,
                  label=f"Overall Fit (r = {r_4_4:.3f})")
-    axes[1].set_title("Exp 4.4 (Choice Overload):\nMean Arm Staleness vs. Policy Entropy",
+    axes[1].set_title("Exp 4 (Choice Overload):\nMean Arm Staleness vs. Policy Entropy",
                       fontsize=11, fontweight="bold")
     axes[1].set_xlabel("Mean Arm Staleness (Steps Unvisited)")
     axes[1].set_ylabel("Final Decision Entropy")
     axes[1].legend()
     axes[1].grid(True, alpha=0.3)
 
-    fig.suptitle("Shared Computational Mechanism: Stale Value Estimates Drive Both Biases",
+    fig.suptitle("Shared Mechanism: Staleness Tracks Both Free Biases",
                  fontsize=13, fontweight="bold", y=1.02)
     fig.tight_layout()
     fig.savefig(str(plots_dir / "shared_mechanism_staleness.png"), dpi=300, bbox_inches="tight")

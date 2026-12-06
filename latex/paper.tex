@@ -1,4 +1,4 @@
-\documentclass[conference]{IEEEtran}
+\documentclass[conference,a4paper]{IEEEtran}
 \IEEEoverridecommandlockouts
 
 \usepackage{amsmath,amssymb,amsfonts}
@@ -6,12 +6,10 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{ragged2e}
-\usepackage{subcaption}
+\usepackage[caption=false,font=footnotesize]{subfig}
 \newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
-\captionsetup[table]{justification=raggedright,singlelinecheck=false,skip=3pt}
-\captionsetup[figure]{skip=3pt}
 \usepackage{microtype}
-\usepackage[numbers,sort&compress]{natbib}
+\usepackage{cite}
 \usepackage{xcolor} 
 \usepackage{hyperref}
 \usepackage{times}
@@ -20,6 +18,8 @@
 \setlength{\textfloatsep}{5pt plus 2pt minus 2pt}
 \setlength{\floatsep}{5pt plus 2pt minus 2pt}
 \setlength{\intextsep}{5pt plus 2pt minus 2pt}
+
+\renewcommand{\IEEEkeywordsname}{Keywords}
 
 \hypersetup{
     colorlinks=true,
@@ -53,9 +53,9 @@ avinash.tandle@nmims.edu}}
 
 \begin{abstract}
 Reinforcement learning (RL) and behavioral psychology are closely related, but post-decision and self-evaluative phenomena have received less attention from a mechanistic RL perspective.
-We investigate whether four well-recognized human biases (Cognitive Dissonance, Impostor Syndrome, Self-Handicapping, and Choice Overload) can emerge in RL agents without placing the bias into the reward function, distinguishing “Free” biases that arise from standard learning dynamics from “Architectural” biases that require explicit metacognitive structure.
+We investigate whether four well-recognized human biases (Cognitive Dissonance, Impostor Syndrome, Self-Handicapping, and Choice Overload) can emerge in RL agents without placing the bias into the reward function, distinguishing Free biases that arise from standard learning dynamics from Architectural biases that require explicit metacognitive structure.
 
-Cognitive dissonance and choice overload emerge from the learning dynamics, while the other two appear only when a self-model with an explicitly asymmetric update is built in. After committing to one of two identical alternatives, Q-learning agents develop a post-decision value divergence that scales monotonically with memory decay; without decay only a small selection effect remains. Agents given the asymmetric confidence-update rule reported in human studies develop a persistent calibration gap absent in symmetric controls. Expanding near-tied action spaces collapses normalized policy entropy---exploration dilution rather than uniform indecision---and, with a safe opt-out, agents defer commitment more as options grow, qualitatively resembling the human commitment collapse. Both Free biases are linked to action-visitation staleness, and directly capping staleness removes the divergence. Self-handicapping emerges only when agents anticipate failure from a miscalibrated self-model: competent agents then sabotage their own reward to protect their self-image, bounded by the handicap's cost. In Deep Q-Networks, lossless experience replay strongly attenuates cognitive dissonance ($\approx97\%$ vs.\ tabular).
+Cognitive dissonance and choice overload emerge from the learning dynamics, while the other two appear only when a self-model with an explicitly asymmetric update is built in. After committing to one of two identical alternatives, Q-learning agents develop a post-decision value divergence that scales monotonically with memory decay; without decay only a small selection effect remains. Agents given the asymmetric confidence-update rule reported in human studies develop a persistent calibration gap absent in symmetric controls. Expanding near-tied action spaces collapses normalized policy entropy, which reflects exploration dilution rather than uniform indecision. With a safe opt-out, agents defer commitment more as options grow, qualitatively resembling the human commitment collapse. Both Free biases are linked to action-visitation staleness, and directly capping staleness removes the divergence. Self-handicapping emerges only when agents anticipate failure from a miscalibrated self-model: competent agents then sabotage their own reward to protect their self-image, bounded by the handicap's cost. In Deep Q-Networks, lossless experience replay strongly attenuates cognitive dissonance, by about 97\% relative to tabular agents.
 
 These findings offer a candidate mechanistic account of how signatures resembling human cognitive distortions can emerge in small RL agents, and identify when they do and do not appear.
 \end{abstract}
@@ -66,15 +66,15 @@ computational neuroscience, computational psychiatry, reinforcement learning, te
 
 \section{Introduction}
 
-Reinforcement learning (RL) provides the normative framework for how an agent optimizes behavior through trial and error \citep{sutton2018reinforcement}. Decades of psychology have shown that biological agents depart systematically from rationality \citep{kahneman2011thinking}, and RL models have decoded how alterations in prediction-error signaling give rise to clinical manifestations such as addiction, obsessive-compulsive disorder, and learned helplessness \citep{daw2005uncertainty,huys2009bayesian,dolan2013goals}. These treatments focus on the \textbf{acquisition phase}---how values are updated from rewards. Far less attention has been paid to the \textbf{post-decision phase} (how value representations change \textit{after} a choice is finalized) and the \textbf{metacognitive self-evaluative phase} (how agents represent confidence in their own competence).
+Reinforcement learning (RL) provides the normative framework for how an agent optimizes behavior through trial and error~\cite{sutton2018reinforcement}. Decades of psychology have shown that biological agents depart systematically from rationality~\cite{kahneman2011thinking}, and RL models have decoded how alterations in prediction-error signaling give rise to clinical manifestations such as addiction, obsessive-compulsive disorder, and learned helplessness~\cite{daw2005uncertainty,huys2009bayesian,dolan2013goals}. These treatments focus on the \textbf{acquisition phase}---how values are updated from rewards. Far less attention has been paid to the \textbf{post-decision phase} (how value representations change \textit{after} a choice is finalized) and the \textbf{metacognitive self-evaluative phase} (how agents represent confidence in their own competence).
 
-These domains are characterized by four pervasive human phenomena: \textbf{Cognitive Dissonance}---post-choice re-evaluation of chosen alternatives upward and rejected alternatives downward \citep{brehm1956postdecision,festinger1957theory}, though critics argue this can be a statistical artifact of revealed pre-existing preferences \citep{chen2010choice}; \textbf{Impostor Syndrome}---persistent underconfidence driven by asymmetric insensitivity to positive metacognitive signals \citep{clance1978imposter,katyal2025distorted}; \textbf{Self-Handicapping}---adopting objectively performance-impeding obstacles to furnish external excuses for failure \citep{berglas1978drug}; and \textbf{Choice Overload}---decision paralysis under excessive near-tied options \citep{iyengar2000choice,schwartz2004paradox}.
+These domains are characterized by four pervasive human phenomena: \textbf{Cognitive Dissonance}---post-choice re-evaluation of chosen alternatives upward and rejected alternatives downward~\cite{brehm1956postdecision,festinger1957theory}, though critics argue this can be a statistical artifact of revealed pre-existing preferences~\cite{chen2010choice}; \textbf{Impostor Syndrome}---persistent underconfidence driven by asymmetric insensitivity to positive metacognitive signals~\cite{clance1978imposter,katyal2025distorted}; \textbf{Self-Handicapping}---adopting objectively performance-impeding obstacles to furnish external excuses for failure~\cite{berglas1978drug}; and \textbf{Choice Overload}---decision paralysis under excessive near-tied options~\cite{iyengar2000choice,schwartz2004paradox}.
 
-We ask whether RL agents, without explicitly engineered biases, exhibit behavioral signatures analogous to these phenomena, and what learning-dynamics mechanisms generate each. We do not claim artificial agents experience subjective emotion or motivational tension; we seek to isolate the computational substrate of structurally analogous behavioral and representational trajectories. Our contributions are: (1) a taxonomy of \textbf{Free} (dynamics-driven, no reward modification) vs.\ \textbf{Architectural} (metacognitive, requiring dual-tier structure) biases; (2) a mechanistic decomposition of cognitive dissonance via asymmetric sampling under memory decay, using ground-truth-identical alternatives to separate decay-driven spreading from the selection effect identified by \citet{chen2010choice}; (3) a computational implementation of the \citet{katyal2025distorted} underconfidence rule; (4) a demonstration that impostor-like over-anticipation of failure is sufficient, in our model, to produce objectively unjustified self-handicapping, bounded by the objective cost; (5) formalization of choice overload as exploration dilution, distinct from uniform indecision; (6) action-visitation staleness as a candidate shared mechanism for both Free biases, supported by a direct intervention on staleness; and (7) a DQN replication indicating that memory decay is the main amplifier of post-decision spreading.
+We ask whether RL agents, without explicitly engineered biases, exhibit behavioral signatures analogous to these phenomena, and what learning-dynamics mechanisms generate each. We do not claim artificial agents experience subjective emotion or motivational tension; we seek to isolate the computational substrate of structurally analogous behavioral and representational trajectories. Our contributions are: (1) a taxonomy of \textbf{Free} (dynamics-driven, no reward modification) vs.\ \textbf{Architectural} (metacognitive, requiring dual-tier structure) biases; (2) a mechanistic decomposition of cognitive dissonance via asymmetric sampling under memory decay, using ground-truth-identical alternatives to separate decay-driven spreading from the selection effect identified by Chen and Risen~\cite{chen2010choice}; (3) a computational implementation of the Katyal et al.~\cite{katyal2025distorted} underconfidence rule; (4) a demonstration that impostor-like over-anticipation of failure is sufficient, in our model, to produce objectively unjustified self-handicapping, bounded by the objective cost; (5) formalization of choice overload as exploration dilution, distinct from uniform indecision; (6) action-visitation staleness as a candidate shared mechanism for both Free biases, supported by a direct intervention on staleness; and (7) a DQN replication indicating that memory decay is the main amplifier of post-decision spreading.
 
 \section{Background and Framework}
 
-Midbrain dopamine activity resembles TD prediction errors \citep{schultz1997neural}, and computational psychiatry has modeled learned helplessness \citep{huys2009bayesian}, optimism bias \citep{lefebvre2017behavioural}, superstition \citep{bontrager2019superstition}, primacy bias \citep{nikishin2022primacy}, and choice overload in hierarchical RL \citep{nica2022paradox,dubey2022pursuit}. Our experimental designs are anchored to specific human benchmarks: the free-choice paradigm \citep{brehm1956postdecision} and its revealed-preference critique \citep{chen2010choice}; transdiagnostic underconfidence in 1{,}000+ participants \citep{katyal2025distorted}; the foundational self-handicapping experiment \citep{berglas1978drug}; and the gourmet-jam study of commitment collapse \citep{iyengar2000choice}.
+Midbrain dopamine activity resembles TD prediction errors~\cite{schultz1997neural}, and computational psychiatry has modeled learned helplessness~\cite{huys2009bayesian}, optimism bias~\cite{lefebvre2017behavioural}, superstition~\cite{bontrager2019superstition}, primacy bias~\cite{nikishin2022primacy}, and choice overload in hierarchical RL~\cite{nica2022paradox,dubey2022pursuit}. Our experimental designs are anchored to specific human benchmarks: the free-choice paradigm~\cite{brehm1956postdecision} and its revealed-preference critique~\cite{chen2010choice}; transdiagnostic underconfidence in 1{,}000+ participants~\cite{katyal2025distorted}; the foundational self-handicapping experiment~\cite{berglas1978drug}; and the gourmet-jam study of commitment collapse~\cite{iyengar2000choice}.
 
 \textbf{Free (Dynamics-Driven) Biases} appear spontaneously in standard, single-tier agents without manually modifying the reward function $R(s,a)$, introducing metacognitive variables, or adding additional losses. They arise because selecting $a^*$ does not allow the agent to observe rewards for $a'\neq a^*$; under memory decay or weight regularization, the information of unvisited choices becomes stale, which causes behavioral and representational distortions.
 
@@ -86,7 +86,7 @@ All experiments use $N=20$ independent seeds per condition; values are mean $\pm
 
 \subsection{Exp 1: Cognitive Dissonance (Spreading of Alternatives)}
 
-To address the revealed-preference critique proposed by \citet{chen2010choice}, both bandit arms draw from identical Gaussian distributions ($\mu=5.0$, $\sigma=1.0$); hence any post-decision divergence on this ground-truth-tied baseline cannot arise from true preference differences. It can still reflect chance differences in the agent's estimates, which the zero-decay condition measures. We also test a near-tied condition ($\Delta=0.1$), a parametric decay sweep ($\lambda\in\{0.0, 0.001, 0.01\}$), and an internal free-choice condition that removes forced commitment.
+To address the revealed-preference critique proposed by Chen and Risen~\cite{chen2010choice}, both bandit arms draw from identical Gaussian distributions ($\mu=5.0$, $\sigma=1.0$); hence any post-decision divergence on this ground-truth-tied baseline cannot arise from true preference differences. It can still reflect chance differences in the agent's estimates, which the zero-decay condition measures. We also test a near-tied condition ($\Delta=0.1$), a parametric decay sweep ($\lambda\in\{0.0, 0.001, 0.01\}$), and an internal free-choice condition that removes forced commitment.
 
 A tabular Q-learning agent ($\gamma=0$) updates as $Q(a_t)\leftarrow Q(a_t)+\alpha[r_t-Q(a_t)]$, with unvisited arms decaying: $Q(a')\leftarrow Q(a')\cdot(1-\lambda)$. After $T_1=500$ steps of $\epsilon$-greedy exploration ($\epsilon=0.1$), the agent commits to the most-pulled arm for $T_2=1000$ steps, pulling and updating only that arm. A paired Observer Control shares the first $T_1$ steps and then samples both arms equally. The primary metric is Excess Value Divergence:
 \begin{equation}
@@ -96,24 +96,24 @@ A tabular Q-learning agent ($\gamma=0$) updates as $Q(a_t)\leftarrow Q(a_t)+\alp
     \end{split}
 \end{equation}
 
-\textbf{Results (Table~\ref{tab:exp41}, Fig.~\ref{fig:exp41_trajectories}).} Committed agents exhibit rapid value divergence: $+1.326\pm0.364$ at 100 post-commitment steps (paired $t(19)=16.29$, $p<10^{-11}$, $d=3.64$) on the ground-truth-tied condition, growing to $+3.489\pm0.219$ by the end of the run. Final divergence increases monotonically with the rate of memory decay (Table~\ref{tab:exp41}). The zero-decay residual ($+0.331\pm0.306$) is small but reliable ($t(19)=4.84$, $p=1.1\times10^{-4}$): with no forgetting, the rejected arm's estimate stays frozen at the chance-low value that led the agent to favor the other arm, a selection effect on noisy estimates of the kind described by \citet{chen2010choice}. Decay amplifies it roughly tenfold. When the agent was not forced to commit, the divergence was only $+0.263\pm0.792$, consistent with commitment acting through asymmetric future visitation. Observer controls remain near zero ($+0.060\pm0.341$).
+\textbf{Results (Table~\ref{tab:exp41}, Fig.~\ref{fig:exp41_trajectories}).} Committed agents exhibit rapid value divergence: $+1.326\pm0.364$ at 100 post-commitment steps (paired $t(19)=16.29$, $p<10^{-11}$, $d=3.64$) on the ground-truth-tied condition, growing to $+3.489\pm0.219$ by the end of the run. Final divergence increases monotonically with the rate of memory decay (Table~\ref{tab:exp41}). The zero-decay residual ($+0.331\pm0.306$) is small but reliable ($t(19)=4.84$, $p=1.1\times10^{-4}$): with no forgetting, the rejected arm's estimate stays frozen at the chance-low value that led the agent to favor the other arm, a selection effect on noisy estimates of the kind described by Chen and Risen~\cite{chen2010choice}. Decay amplifies it roughly tenfold. When the agent was not forced to commit, the divergence was only $+0.263\pm0.792$, consistent with commitment acting through asymmetric future visitation. Observer controls remain near zero ($+0.060\pm0.341$).
 
 \begin{table}[htbp]
-\raggedright
+\centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{2.5pt}
 \caption{Cognitive Dissonance: Dose-Response Decomposition ($N=20$ Seeds).}
 \label{tab:exp41}
-\begin{tabularx}{\linewidth}{@{}LLLLL@{}}
+\begin{tabularx}{\linewidth}{@{}LcccL@{}}
 \toprule
 \textbf{Condition} & \textbf{$\lambda$} & \textbf{Div. (+100)} & \textbf{Final Div.} & \textbf{Role} \\
 \midrule
-Primary (GT-Tied)         & $0.001$ & $+1.326\pm0.364$ & $+3.489\pm0.219$ & Standard ($d=3.64$) \\
-Near-Tied ($\Delta=0.1$)  & $0.001$ & $+1.338\pm0.367$ & $+3.520\pm0.216$ & Replicated ($d=3.65$) \\
-No-Decay Baseline         & $0.000$ & $+0.340\pm0.335$ & $+0.331\pm0.306$ & Selection effect only \\
-High-Decay Stress Test    & $0.010$ & $+4.340\pm0.330$ & $+4.995\pm0.173$ & Monotonic response \\
-Endogenous Choice         & $0.001$ & ---              & $+0.263\pm0.792$ & Asymm.\ sampling \\
-Observer Control          & $0.001$ & $+0.060\pm0.341$ & $-0.051\pm0.384$ & Counter\-factual \\
+Primary (GT-Tied)         & $0.001$ & $+1.326{\pm}0.364$ & $+3.489{\pm}0.219$ & Standard (\mbox{$d{=}3.64$}) \\
+Near-Tied (\mbox{$\Delta{=}0.1$})  & $0.001$ & $+1.338{\pm}0.367$ & $+3.520{\pm}0.216$ & Replicated (\mbox{$d{=}3.65$}) \\
+No-Decay Baseline         & $0.000$ & $+0.340{\pm}0.335$ & $+0.331{\pm}0.306$ & Selection effect only \\
+High-Decay Stress Test    & $0.010$ & $+4.340{\pm}0.330$ & $+4.995{\pm}0.173$ & Monotonic response \\
+Endogenous Choice         & $0.001$ & ---              & $+0.263{\pm}0.792$ & Asymm.\ sampling \\
+Observer Control          & $0.001$ & $+0.060{\pm}0.341$ & $-0.051{\pm}0.384$ & Counter\-factual \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -127,23 +127,23 @@ Observer Control          & $0.001$ & $+0.060\pm0.341$ & $-0.051\pm0.384$ & Coun
 
 \subsection{Exp 2: Impostor Syndrome (Metacognitive Underconfidence)}
 
-Building on \citet{katyal2025distorted}, we design a dual-tier metacognitive agent in a multi-task gridworld ($7\times7$, 500 episodes; $\gamma=0.99$, $\epsilon=0.1$, $\alpha_{\text{global}}=0.02$). Each episode the agent forms a local self-appraisal $c_{\text{local}}$ of its own competence (its normalized episode return), which updates a slow-moving global self-estimate $C_{\text{global}}$. In the biased agent, positive self-evaluation prediction errors ($\delta_c=c_{\text{local}}-C_{\text{global}}>0$) are suppressed by damping coefficient $\kappa=0.2$:
+Building on Katyal et al.~\cite{katyal2025distorted}, we design a dual-tier metacognitive agent in a multi-task gridworld ($7\times7$, 500 episodes; $\gamma=0.99$, $\epsilon=0.1$, $\alpha_{\text{global}}=0.02$). Each episode the agent forms a local self-appraisal $c_{\text{local}}$ of its own competence (its normalized episode return), which updates a slow-moving global self-estimate $C_{\text{global}}$. In the biased agent, positive self-evaluation prediction errors ($\delta_c=c_{\text{local}}-C_{\text{global}}>0$) are suppressed by damping coefficient $\kappa=0.2$:
 \begin{equation}
     \eta = \begin{cases} \alpha_{\text{global}}\cdot\kappa, & \text{if } c_{\text{local}}>C_{\text{global}} \\ \alpha_{\text{global}}, & \text{otherwise} \end{cases}
 \end{equation}
 The symmetric control uses $\kappa=1.0$. The calibration gap is: $\mathcal{G}=\text{Objective Performance}-C_{\text{global}}$.
 
-\textbf{Results (Table~\ref{tab:exp42}, Fig.~\ref{fig:exp42_gap}).} The damped-positive agent ($\kappa=0.2$) achieves objective competence $0.932\pm0.002$ but its global self-assessment plateaus at $0.848\pm0.002$, yielding $\mathcal{G}=+8.38\pm0.34\%$ (95\% CI: $[+8.22\%, +8.54\%]$) across all 20 seeds. The symmetric control tracks ground truth with near-perfect fidelity: $\mathcal{G}=-0.02\pm0.15\%$. The $+8.40\%$ divergence between conditions holds across every seed, reflecting the deterministic mathematical accumulation of evidence under asymmetric weighting. The gap is therefore a direct consequence of the programmed rule, not an emergent effect.
+\textbf{Results (Table~\ref{tab:exp42}, Fig.~\ref{fig:exp42_gap}).} The damped-positive agent ($\kappa=0.2$) achieves objective competence $0.932\pm0.002$ but its global self-assessment is still only $0.848\pm0.002$ after 500 episodes, yielding $\mathcal{G}=+8.38\pm0.34\%$ (95\% CI: $[+8.22\%, +8.54\%]$) across all 20 seeds. The symmetric control tracks ground truth with near-perfect fidelity: $\mathcal{G}=-0.02\pm0.15\%$. The $+8.40\%$ divergence between conditions holds across every seed, reflecting the deterministic mathematical accumulation of evidence under asymmetric weighting. The gap is therefore a direct consequence of the programmed rule, not an emergent effect.
 
 \begin{table}[htbp]
-\raggedright
+\centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \caption{Impostor Syndrome: Calibration Gap ($N=20$ Seeds).}
 \label{tab:exp42}
 \begin{tabularx}{\linewidth}{@{}LLL@{}}
 \toprule
-\textbf{Metric} & \textbf{Damped ($\kappa=0.2$) \citep{katyal2025distorted}} & \textbf{Symmetric ($\kappa=1.0$)} \\
+\textbf{Metric} & \textbf{Damped ($\kappa=0.2$)~\cite{katyal2025distorted}} & \textbf{Symmetric ($\kappa=1.0$)} \\
 \midrule
 Objective Perf.       & $0.932\pm0.002$ & $0.932\pm0.002$ \\
 $C_{\text{global}}$   & $0.848\pm0.002$ & $0.932\pm0.002$ \\
@@ -156,15 +156,15 @@ Gap ($\mathcal{G}$)   & $+8.38\pm0.34\%$ & $-0.02\pm0.15\%$ \\
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/calibration_gap.png}
-\caption{Impostor Syndrome. Objective performance (green) surpasses 90\% while global self-assessment (orange) remains suppressed, generating a persistent $+8.38\%$ calibration gap. Symmetric control: $-0.02\%$. Shaded bands: $\pm1$ SD, $N=20$ seeds.}
+\caption{Impostor Syndrome. (Left) Objective performance (gray) rises above 90\%; the symmetric control's self-assessment (blue) converges to it, while the damped agent's (red) stays lower. (Right) The calibration gap remains for the damped agent (red) and vanishes for the control (blue). Curves: means over $N=20$ seeds.}
 \label{fig:exp42_gap}
 \end{figure}
 
 \subsection{Exp 3: Self-Handicapping under Evaluative Threat}
 
-Self-handicapping is characterized by adopting an obstacle that is \textbf{objectively harmful to task performance} yet furnishes an external excuse for failure \citep{berglas1978drug}. Before each evaluative test, an agent decides whether to adopt a handicap that imposes a direct reward penalty ($R=-2.0$) and never improves the outcome---a reward-maximizing agent has zero incentive to select it. Its sole benefit is metacognitive: evaluative failure while handicapped buffers the negative confidence update by $70\%$ ($\delta_c\cdot0.3$ vs.\ $\delta_c\cdot1.0$), operationalizing the external-excuse mechanism of \citet{berglas1978drug}. Following the anticipatory account of self-handicapping, the agent weighs this expected ego-protection---scaled by its \textit{own} anticipated probability of failure ($1-C_{\text{global}}$)---against the objective penalty. Each run has 800 trials with true success probability $0.75$; the choice is logistic in this net value (esteem weight $\beta=3$, temperature $0.5$). Because the impostor agent (Exp 2) systematically over-predicts its own failure, we test whether it self-handicaps more than a calibrated control despite being objectively competent.
+Self-handicapping is characterized by adopting an obstacle that is \textbf{objectively harmful to task performance} yet furnishes an external excuse for failure~\cite{berglas1978drug}. Before each evaluative test, an agent decides whether to adopt a handicap that imposes a direct reward penalty ($R=-2.0$) and never improves the outcome---a reward-maximizing agent has zero incentive to select it. Its sole benefit is metacognitive: evaluative failure while handicapped buffers the negative confidence update by $70\%$ ($\delta_c\cdot0.3$ vs.\ $\delta_c\cdot1.0$), operationalizing the external-excuse mechanism of Berglas and Jones~\cite{berglas1978drug}. Following the anticipatory account of self-handicapping, the agent weighs this expected ego-protection---scaled by its \textit{own} anticipated probability of failure ($1-C_{\text{global}}$)---against the objective penalty. Each run has 800 trials with true success probability $0.75$; the choice is logistic in this net value (esteem weight $\beta=3$, temperature $0.5$). Because the impostor agent (Exp 2) systematically over-predicts its own failure, we test whether it self-handicaps more than a calibrated control despite being objectively competent.
 
-\textbf{Results (Table~\ref{tab:exp43}).} At the reference penalty ($R=-2.0$), impostor agents self-handicap at $34.8\pm3.6\%$ versus $7.3\pm2.5\%$ for calibrated controls---a $4.77\times$ shift, of similar order to the human $5.4\times$ shift toward performance-debilitating drugs ($70\%$ vs.\ $13\%$; \citet{berglas1978drug}), although the agent's ratio varies with the penalty (Table~\ref{tab:exp43}), so the parallel is qualitative. In doing so the impostor agents sabotage their own objective return ($0.05$ vs.\ $0.60$), paying a real reward penalty to protect a self-image they need not doubt. This propensity is not unconditional: a penalty sweep shows handicap uptake falling monotonically with the objective cost and vanishing by $R=-5.0$, and the impostor-vs-control gap holds across the esteem weight $\beta\in\{2.5,5,10\}$. Because the effect follows near-deterministically from the Exp 2 self-model, we report magnitudes and the dose-response rather than inflated significance statistics. Self-handicapping thus emerges from impostor-like over-anticipation of failure, bounded by objective cost---a boundary condition on \textit{when}, not \textit{whether}, reward-optimizing agents self-sabotage.
+\textbf{Results (Table~\ref{tab:exp43}).} At the reference penalty ($R=-2.0$), impostor agents self-handicap at $34.8\pm3.6\%$ versus $7.3\pm2.5\%$ for calibrated controls---a $4.77\times$ shift, of similar order to the human $5.4\times$ shift toward performance-debilitating drugs ($70\%$ vs.\ $13\%$; Berglas and Jones~\cite{berglas1978drug}), although the agent's ratio varies with the penalty (Table~\ref{tab:exp43}), so the parallel is qualitative. In doing so the impostor agents sabotage their own objective return ($0.05$ vs.\ $0.60$), paying a real reward penalty to protect a self-image they need not doubt. This propensity is not unconditional: a penalty sweep shows handicap uptake falling monotonically with the objective cost and vanishing by $R=-5.0$, and the impostor-vs-control gap holds across the esteem weight $\beta\in\{2.5,5,10\}$. Because the effect follows near-deterministically from the Exp 2 self-model, we report magnitudes and the dose-response rather than inflated significance statistics. Self-handicapping thus emerges from impostor-like over-anticipation of failure, bounded by objective cost---a boundary condition on \textit{when}, not \textit{whether}, reward-optimizing agents self-sabotage.
 
 \begin{table}[htbp]
 \centering
@@ -187,24 +187,24 @@ $-5.0$ & $0.3\%$  & $0.0\%$  & --- \\
 
 \subsection{Exp 4: Choice Overload (The Paradox of Choice)}
 
-We evaluate agents on near-tied bandits ($K\in\{2,4,8,16\}$) with arm means drawn uniformly from $\mathcal{U}(\mu_{\text{base}}\pm0.05)$ ($\mu_{\text{base}}=5.0$, $\sigma_k=1.0$). Agents train for 2000 steps with $\epsilon$-greedy exploration ($\epsilon_0=0.1$, $\epsilon_{\text{decay}}=0.999$, $\epsilon_{\text{min}}=0.02$). We measure raw entropy $H(\pi)$, normalized entropy $\hat{H}=H(\pi)/\log(K)$, convergence step, and cumulative regret. To test the human \textit{commit-vs-defer} behavior directly, we also give the agent a safe opt-out of known value ($4.85$) and a satisficing rule \citep{schwartz2004paradox} that commits to an arm only when its lower-confidence bound $Q(a)-\beta/\sqrt{n(a)}$ ($\beta=1.5$) exceeds the opt-out, else defers.
+We evaluate agents on near-tied bandits ($K\in\{2,4,8,16\}$) with arm means drawn uniformly from $\mathcal{U}(\mu_{\text{base}}\pm0.05)$ ($\mu_{\text{base}}=5.0$, $\sigma_k=1.0$). Agents train for 2000 steps with $\epsilon$-greedy exploration ($\epsilon_0=0.1$, $\epsilon_{\text{decay}}=0.999$, $\epsilon_{\text{min}}=0.02$). We measure raw entropy $H(\pi)$, normalized entropy $\hat{H}=H(\pi)/\log(K)$, convergence step, and cumulative regret. To test the human \textit{commit-vs-defer} behavior directly, we also give the agent a safe opt-out of known value ($4.85$) and a satisficing rule~\cite{schwartz2004paradox} that commits to an arm only when its lower-confidence bound $Q(a)-\beta/\sqrt{n(a)}$ ($\beta=1.5$) exceeds the opt-out, else defers.
 
-\textbf{Results (Table~\ref{tab:exp44}).} Expanding the choice set collapses normalized policy entropy from $0.943\pm0.028$ to $0.718\pm0.041$ ($K=16$ vs.\ $K=2$: $t(38)=-20.45$, $p=4.19\times10^{-22}$). The key finding is that choice overload manifests as \textit{exploration dilution}---policies concentrate unpredictably on a subset of options rather than becoming uniformly indecisive. Mean regret also rises ($t=2.24$, uncorrected $p=0.031$), but this does not survive Holm-Bonferroni correction across the four Exp 4 contrasts (adjusted $p=0.063$), so we treat it as a trend. Commitment latency increases directionally by $+58.6\%$ ($17.40\to27.60$ steps) but does not cross significance ($t=1.24$, $p=0.222$, ns), reported transparently as a boundary condition. Most directly, the opt-out condition shows a decline in commitment in the same direction as the human one: the deferral rate rises from $0.61$ at $K=2$ to $0.86$ at $K=16$ ($t=6.52$, $p<10^{-6}$, $d=2.06$)---commitment falling from $39\%$ to $14\%$, qualitatively paralleling the larger $30\%\to3\%$ purchase collapse of \citet{iyengar2000choice}, because more near-tied options dilute per-arm confidence and fewer clear the satisficing bar.
+\textbf{Results (Table~\ref{tab:exp44}).} Expanding the choice set collapses normalized policy entropy from $0.943\pm0.028$ to $0.718\pm0.041$ ($K=16$ vs.\ $K=2$: $t(38)=-20.45$, $p=4.19\times10^{-22}$). The key finding is that choice overload manifests as \textit{exploration dilution}---policies concentrate unpredictably on a subset of options rather than becoming uniformly indecisive. Mean regret also rises ($t=2.24$, uncorrected $p=0.031$), but this does not survive Holm-Bonferroni correction across the four Exp 4 contrasts (adjusted $p=0.063$), so we treat it as a trend. Commitment latency increases directionally by $+58.6\%$ ($17.40\to27.60$ steps) but does not cross significance ($t=1.24$, $p=0.222$, ns), reported transparently as a boundary condition. Most directly, the opt-out condition shows a decline in commitment in the same direction as the human one: the deferral rate rises from $0.61$ at $K=2$ to $0.86$ at $K=16$ ($t=6.52$, $p<10^{-6}$, $d=2.06$)---commitment falling from $39\%$ to $14\%$, qualitatively paralleling the larger $30\%\to3\%$ purchase collapse of Iyengar and Lepper~\cite{iyengar2000choice}, because more near-tied options dilute per-arm confidence and fewer clear the satisficing bar.
 
 \begin{table}[htbp]
-\raggedright
+\centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{2.5pt}
 \caption{Choice Overload across Choice-Set Sizes ($N=20$).}
 \label{tab:exp44}
-\begin{tabularx}{\linewidth}{@{}LLLLL@{}}
+\begin{tabularx}{\linewidth}{@{}Lcccc@{}}
 \toprule
 \textbf{Metric} & \textbf{$K=2$} & \textbf{$K=4$} & \textbf{$K=8$} & \textbf{$K=16$} \\
 \midrule
-Norm.\ $\hat{H}(\pi)$ & $0.943\pm0.028$ & $0.950\pm0.027$ & $0.847\pm0.034$ & $0.718\pm0.041$ \\
-Conv.\ Step           & $17.40\pm18.3$  & $19.95\pm20.8$  & $25.50\pm27.7$  & $27.60\pm31.9$ \\
-Mean Regret           & $0.024\pm0.031$ & $0.028\pm0.033$ & $0.025\pm0.036$ & $0.046\pm0.033$ \\
-Deferral rate         & $0.607\pm0.156$ & $0.672\pm0.155$ & $0.675\pm0.127$ & $0.859\pm0.074$ \\
+Norm.\ $\hat{H}(\pi)$ & $0.943{\pm}0.028$ & $0.950{\pm}0.027$ & $0.847{\pm}0.034$ & $0.718{\pm}0.041$ \\
+Conv.\ Step           & $17.40{\pm}18.3$  & $19.95{\pm}20.8$  & $25.50{\pm}27.7$  & $27.60{\pm}31.9$ \\
+Mean Regret           & $0.024{\pm}0.031$ & $0.028{\pm}0.033$ & $0.025{\pm}0.036$ & $0.046{\pm}0.033$ \\
+Deferral rate         & $0.607{\pm}0.156$ & $0.672{\pm}0.155$ & $0.675{\pm}0.127$ & $0.859{\pm}0.074$ \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -224,37 +224,27 @@ We propose that Cognitive Dissonance and Choice Overload share a common root. De
 
 \subsection{Human Benchmark Comparison}
 
-The agents' behavior parallels published human data in direction across all four experiments (Fig.~\ref{fig:human_benchmarks}). These comparisons are qualitative: units, tasks, and populations differ, and several agent magnitudes depend on free parameters, so numerical proximity is not quantitative equivalence. RL divergence at 100 steps ($+1.39\pm0.33$ in committed agents vs.\ $+0.06\pm0.34$ in observers, in Q-value units) has the same sign as Brehm's (1956) human rating spread ($+0.81\pm0.60$, in rating-scale points); the $+8.38\%$ calibration gap has the same sign as the underconfidence pattern of \citet{katyal2025distorted}. The fall in commitment from $39\%$ to $14\%$ parallels that of \citet{iyengar2000choice}. The self-handicapping ratio ($4.77\times$ RL vs.\ $5.4\times$ human) is of similar order to that of \citet{berglas1978drug}.
+The agents' behavior parallels published human data in direction across all four experiments (Fig.~\ref{fig:human_benchmarks}). These comparisons are qualitative: units, tasks, and populations differ, and several agent magnitudes depend on free parameters, so numerical proximity is not quantitative equivalence. RL divergence at 100 steps ($+1.39\pm0.33$ in committed agents vs.\ $+0.06\pm0.34$ in observers, in Q-value units) has the same sign as Brehm's (1956) human rating spread ($+0.81\pm0.60$, in rating-scale points); the $+8.38\%$ calibration gap has the same sign as the underconfidence pattern of Katyal et al.~\cite{katyal2025distorted}. The fall in commitment from $39\%$ to $14\%$ parallels that of Iyengar and Lepper~\cite{iyengar2000choice}. The self-handicapping ratio ($4.77\times$ RL vs.\ $5.4\times$ human) is of similar order to that of Berglas and Jones~\cite{berglas1978drug}.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.50\textwidth]{figures/human_benchmarks_4panel.png}
-\caption{Human benchmark comparison. Agent metrics (red) overlaid on published human empirical data (blue) for all four biases. Panel (C): impostor agents show a $4.77\times$ self-handicapping ratio, of similar order to the human $5.4\times$ shift \citep{berglas1978drug}. Comparisons are qualitative.}
+\caption{Human benchmark comparison. Agent metrics shown beside published human empirical data for all four biases (see panel legends). Panel (C): impostor agents show a $4.77\times$ self-handicapping ratio, of similar order to the human $5.4\times$ shift~\cite{berglas1978drug}. Comparisons are qualitative.}
 \label{fig:human_benchmarks}
 \end{figure*}
 
 \begin{figure*}[t]
 \centering
-\begin{subfigure}[b]{0.60\textwidth}
-    \centering
-    \includegraphics[width=\linewidth]{figures/dqn_buffer_ablation.png}
-    \caption{Buffer ablation ($K=8$, $N=20$)}
-    \label{fig:dqn_ablation}
-\end{subfigure}
+\subfloat[Buffer ablation ($K=8$, $N=20$)\label{fig:dqn_ablation}]{\includegraphics[width=0.60\textwidth]{figures/dqn_buffer_ablation.png}}
 \hfill
-\begin{subfigure}[b]{0.36\textwidth}
-    \centering
-    \includegraphics[width=0.82\linewidth]{figures/dqn_cognitive_dissonance.png}
-    \caption{DQN Cognitive Dissonance}
-    \label{fig:dqn_dissonance}
-\end{subfigure}
+\subfloat[DQN Cognitive Dissonance\label{fig:dqn_dissonance}]{\includegraphics[width=0.30\textwidth]{figures/dqn_cognitive_dissonance.png}}
 \caption{DQN replication. (a) Normalized entropy scales monotonically with buffer capacity ($t=8.37$, $p=3.7\times10^{-10}$, $d=2.65$), consistent with replay mixing driving credit-assignment inertia. (b) Lossless replay preserves unchosen-arm values near their true mean, strongly attenuating dissonance ($+0.11\pm0.16$ vs.\ tabular $+3.44$).}
 \label{fig:dqn_joint}
 \end{figure*}
 
 \subsection{Deep Q-Networks: The Role of the Memory Substrate}
 
-We replicated experiments in DQN \citep{mnih2015human} (MLP: 2 hidden layers of 32 units, ReLU; replay buffer 5{,}000 transitions; target-network sync every 50 steps; Adam: $\eta=2\times10^{-3}$). Unlike the tabular results, which are bit-reproducible, exact DQN magnitudes depend on the PyTorch/BLAS version (deterministic within a fixed environment); the qualitative findings below are stable across versions.
+We replicated experiments in DQN~\cite{mnih2015human} (MLP: 2 hidden layers of 32 units, ReLU; replay buffer 5{,}000 transitions; target-network sync every 50 steps; Adam: $\eta=2\times10^{-3}$). Unlike the tabular results, which are bit-reproducible, exact DQN magnitudes depend on the PyTorch/BLAS version (deterministic within a fixed environment); the qualitative findings below are stable across versions.
 
 \textbf{DQN Choice Overload.} Across $K\in\{2,4,8,16\}$, DQN policies hovered near maximum entropy ($\hat{H}\approx0.99$), exhibiting \textit{credit-assignment inertia}: uniform experience replay batch-averages near-tied transitions, diluting small value differences and pinning the policy essentially uniform-random---unlike tabular agents, which collapse to $\hat{H}=0.72$. A parametric buffer ablation ($B\in\{32,100,500,5000\}$, $K=8$, $N=20$) supports this account: normalized entropy increases monotonically with buffer size ($0.955\to0.966\to0.989\to0.992$). Contrasting $B=5000$ against the online limit $B=32$: $t=8.37$, $p=3.7\times10^{-10}$, $d=2.65$ (Fig.~\ref{fig:dqn_joint}a). Smaller buffers cycle transitions rapidly, allowing gradient updates to differentiate arms; larger buffers average across stale historical transitions from all arms.
 
@@ -278,17 +268,14 @@ To test whether these effects survive outside tabular/bandit states, we port Cho
 
 These findings indicate that signatures of cognitive dissonance and choice overload can emerge without any reward-shaping---from the statistical mechanics of asymmetric sampling and stale value estimates alone---while the impostor-like calibration gap and self-handicapping appear only with an explicitly programmed asymmetric self-model. The cost-boundedness of self-handicapping and the credit-assignment inertia in DQN are informative boundary conditions, not failures: self-sabotage is suppressed once the objective penalty grows large, and memory decay appears to be the main amplifier of post-decision spreading, which lossless replay attenuates by $\approx97\%$.
 
-Three limitations should be noted. First, while ChoiceRoom shows one paradigm survives CNN function approximation, our environments remain small; full-scale visual environments (e.g., Atari) may introduce representation drift that interacts with these biases. Second, we establish the \textit{behavioral and representational signature} of dissonance---systematic post-decision revaluation---but do not claim the \textit{motivational tension} central to \citet{festinger1957theory}'s original formulation; this computational mechanism may be necessary but not sufficient for the human phenomenon. Third, our self-handicapping result depends on modeling the pre-evaluation choice as anticipatory (model-based) valuation using the agent's own miscalibrated failure expectation; a purely model-free agent that learns only from realized outcomes does not self-handicap, a scoping condition on when the effect arises.
+Three limitations should be noted. First, while ChoiceRoom shows one paradigm survives CNN function approximation, our environments remain small; full-scale visual environments (e.g., Atari) may introduce representation drift that interacts with these biases. Second, we establish the \textit{behavioral and representational signature} of dissonance---systematic post-decision revaluation---but do not claim the \textit{motivational tension} central to Festinger's original formulation~\cite{festinger1957theory}; this computational mechanism may be necessary but not sufficient for the human phenomenon. Third, our self-handicapping result depends on modeling the pre-evaluation choice as anticipatory (model-based) valuation using the agent's own miscalibrated failure expectation; a purely model-free agent that learns only from realized outcomes does not self-handicap, a scoping condition on when the effect arises.
 
 For AI alignment, these results suggest hypotheses, not established facts about larger systems: post-decision revaluation may arise in agents that combine asymmetric visitation with forgetting, and need not indicate deliberate misalignment; choice-overload-like degradation may appear in tool-use agents with large near-tied action sets; and asymmetric self-critique loops could decouple self-assessed competence from objective performance. Whether these effects hold at scale remains to be tested: our agents are small, and the deep-RL results were mixed, with dissonance largely absent in DQN. Within that scope, the results suggest that some human-like biases may reflect general trade-offs in learning from one's own choices under uncertainty.
 
 \section*{Reproducibility}
 All source code, environments, agent architectures, and analysis scripts are available at \url{https://github.com/danielronak/CompPsy-RL}. All experiments use $N=20$ fixed seeds (0--19), reproducible end-to-end via \texttt{python run\_all.py}. All hyperparameters are set in the configuration classes of the repository. AI-assisted tools were used for code implementation and manuscript drafting. All experimental designs, analyses, results, and conclusions were verified by and are the sole responsibility of the authors.
 
-{\footnotesize
-\setlength{\bibsep}{2pt}
-\bibliographystyle{plainnat}
+\bibliographystyle{IEEEtran}
 \bibliography{references}
-}
 
 \end{document}

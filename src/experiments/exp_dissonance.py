@@ -508,7 +508,7 @@ class CognitiveDissonanceExperiment(ExperimentRunner):
                 steps, biased_chosen, biased_rejected,
                 control_chosen, control_rejected,
                 commitment_step=self.exp_config.commitment_step,
-                title="Exp 4.1: Q-Values (Ground-Truth-Tied Arms, gamma=0)",
+                title="Exp 1: Q-Values (Ground-Truth-Tied Arms, gamma=0)",
                 ylabel="Q-value (converges to true mean)",
                 save_path=str(plots_dir / "value_trajectories_primary.png"),
             )
@@ -555,10 +555,10 @@ class CognitiveDissonanceExperiment(ExperimentRunner):
             ax2.set_xticks(range(len(cond_labels)))
             ax2.set_xticklabels(cond_labels, fontsize=9)
             ax2.set_ylabel("Final Divergence ($Q_{favored} - Q_{unfavored}$)")
-            ax2.set_title("B. Causal Isolation of Asymmetric Visitation")
+            ax2.set_title("B. Control Conditions")
             ax2.grid(True, alpha=0.3, axis="y")
 
-            fig.suptitle("Exp 4.1: Causal Decay Dose-Response and Mechanism Decomposition",
+            fig.suptitle("Exp 1: Memory-Decay Dose-Response and Control Conditions",
                          fontsize=13, fontweight='bold')
             fig.tight_layout()
             fig.savefig(str(plots_dir / "dose_response_ablation.png"), dpi=300)
@@ -578,7 +578,7 @@ class CognitiveDissonanceExperiment(ExperimentRunner):
         plot_seed_distribution(
             plot_dict,
             metric_name="Value Divergence (Q_chosen - Q_rejected)",
-            title="Exp 4.1: Divergence Across Causal Conditions (20 Seeds Each)",
+            title="Exp 1: Divergence Across Conditions (20 Seeds Each)",
             save_path=str(plots_dir / "divergence_distribution.png"),
         )
 

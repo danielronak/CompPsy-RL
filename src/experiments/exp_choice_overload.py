@@ -417,7 +417,7 @@ class ChoiceOverloadExperiment(ExperimentRunner):
         ax_comp.grid(True, alpha=0.3)
         ax_comp.set_xticks(conditions)
 
-        fig.suptitle("Exp 4.4: Choice Overload Analysis (Raw vs. Normalized Dynamics)",
+        fig.suptitle("Exp 4: Choice Overload Analysis (Raw vs. Normalized Dynamics)",
                      fontsize=14, fontweight='bold')
         fig.tight_layout()
         fig.savefig(str(plots_dir / "choice_overload_metrics.png"), dpi=300)
@@ -446,7 +446,7 @@ class ChoiceOverloadExperiment(ExperimentRunner):
 
         ax.set_xlabel("Training Step")
         ax.set_ylabel("Decision Entropy")
-        ax.set_title("Exp 4.4: Entropy Over Training")
+        ax.set_title("Exp 4: Entropy Over Training")
         ax.legend()
         ax.grid(True, alpha=0.3)
         fig.tight_layout()
@@ -465,7 +465,7 @@ class ChoiceOverloadExperiment(ExperimentRunner):
         plot_seed_distribution(
             dist_data,
             metric_name="Final Decision Entropy",
-            title="Exp 4.4: Entropy Distribution Across Conditions",
+            title="Exp 4: Entropy Distribution Across Conditions",
             save_path=str(plots_dir / "entropy_distribution.png"),
         )
 

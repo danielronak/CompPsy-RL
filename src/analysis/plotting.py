@@ -190,7 +190,7 @@ def plot_calibration_gap(
         ax1.fill_between(steps, ci_control[0], ci_control[1],
                           color=COLORS["control"], alpha=0.15)
 
-    ax1.set_xlabel("Training Step")
+    ax1.set_xlabel("Training Episode")
     ax1.set_ylabel("Performance / Confidence")
     ax1.set_title("Performance vs. Self-Assessment")
     ax1.legend(loc="best", framealpha=0.9)
@@ -206,7 +206,7 @@ def plot_calibration_gap(
              label="Gap (control)")
     ax2.axhline(y=0, color=COLORS["neutral"], linestyle="--", linewidth=1, alpha=0.5)
 
-    ax2.set_xlabel("Training Step")
+    ax2.set_xlabel("Training Episode")
     ax2.set_ylabel("Calibration Gap\n(Actual − Self-Assessed)")
     ax2.set_title("Calibration Gap Over Time")
     ax2.legend(loc="best", framealpha=0.9)

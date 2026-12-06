@@ -277,7 +277,7 @@ class ImpostorSyndromeExperiment(ExperimentRunner):
         steps = np.arange(n_eps)
         plot_calibration_gap(
             steps, avg_perf, avg_conf_biased, avg_conf_control,
-            title="Exp 4.2: Performance vs. Self-Assessment",
+            title="Exp 2: Performance vs. Self-Assessment",
             save_path=str(plots_dir / "calibration_gap.png"),
         )
 
@@ -292,7 +292,7 @@ class ImpostorSyndromeExperiment(ExperimentRunner):
                 ]),
             },
             metric_name="Calibration Gap (Actual - Self-Assessed)",
-            title="Exp 4.2: Calibration Gap Distribution",
+            title="Exp 2: Calibration Gap Distribution",
             save_path=str(plots_dir / "calibration_gap_distribution.png"),
         )
 
@@ -544,7 +544,7 @@ class SelfHandicappingExperiment(ExperimentRunner):
         ax.set_xscale("log")
         ax.set_xlabel("Handicap penalty magnitude |R|  (log scale)")
         ax.set_ylabel("Handicap selection rate (last %d trials)" % self.exp_config.eval_window)
-        ax.set_title("Exp 4.3: Self-handicapping vs. objective penalty (dose-response)")
+        ax.set_title("Exp 3: Self-handicapping vs. objective penalty (dose-response)")
         ax.legend()
         ax.grid(True, alpha=0.3)
         fig.tight_layout()
