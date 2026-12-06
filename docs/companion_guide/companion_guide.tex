@@ -1,0 +1,772 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small}
+\graphicspath{{../../latex/figures/}}
+
+\definecolor{navy}{RGB}{20,30,110}
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{navy}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{5pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=3pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\newcommand{\term}[1]{\textbf{\textit{#1}}}
+\newenvironment{note}[1]{\par\medskip\noindent{\color{navy}$\blacktriangleright$\ \textbf{#1}}\par\vspace{1pt}
+  \begin{list}{}{\leftmargin=1.4em\rightmargin=1.4em\topsep=0pt\parsep=4pt}\item[]}{\end{list}\medskip}
+\newenvironment{qa}[1]{\par\smallskip\noindent\textbf{Q: #1}\par\begin{list}{}{\leftmargin=1.4em\topsep=1pt\parsep=4pt}\item[]\textbf{A:}~}{\end{list}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries A Complete Companion Guide}\\[6pt]
+{\large Everything in ``Computational Analogues of Post-Decision and Self-Evaluative Biases in Reinforcement Learning Agents,'' Explained From Scratch}\\[8pt]
+{\large \textit{Updated edition for the revised, final version of the paper}}\\[10pt]
+Study guide for Ronak Daniel \quad$\cdot$\quad December 2026
+\end{center}
+
+\begin{note}{How to use this document.}
+This guide explains every idea, term, symbol, statistic, method, reference, and figure in the \emph{final} version of the paper (the one revised after review at IEEE MoSICom 2026), assuming no prior knowledge beyond high-school mathematics. It is deliberately more verbose than the paper. Sections 2--4 teach the background; Sections 5--14 walk through the paper in order; Section 15 explains everything that changed during the revision and why; Section 16 prepares you to present it (a talk outline and the questions you are likely to be asked); Sections 17--19 give an annotated bibliography, a glossary, and a skeleton you can rebuild the paper from.
+\end{note}
+
+\begin{note}{If you read the first edition of this guide.}
+Several numbers and two conclusions have changed. The short list: Experiment 1 was re-run after a code error was found and fixed, so all its numbers are new (the headline effect is larger); the no-decay control is now reported as a small \emph{selection effect}, not as zero; a new experiment directly manipulates staleness and removes the effect; the staleness correlation is now $r=0.95$ (was $0.41$); the DQN comparison is now a $\approx97\%$ reduction (was $88\%$); Experiment 4's starting exploration rate is $0.1$ (was wrongly stated as $1.0$) and its regret increase is now only a \emph{trend}; and the paper now says that \emph{two} biases emerge on their own and the other two are programmed in, instead of ``three out of four emerge.'' Section 15 explains each change.
+\end{note}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{The One-Paragraph Version (and the Big Idea)}
+
+The paper asks: \emph{do famous human psychological biases appear inside ordinary reinforcement-learning (RL) agents without anyone writing the bias into the agent's rewards?} It studies four biases: Cognitive Dissonance, Impostor Syndrome, Self-Handicapping, and Choice Overload. Its central move is a \textbf{taxonomy}. Two biases are \term{Free}: cognitive dissonance and choice overload fall out of standard learning dynamics with no special machinery. Two are \term{Architectural}: the impostor-like calibration gap and self-handicapping appear only when you build in a self-model that updates its confidence asymmetrically, so the paper tests the \emph{consequences} of that designed rule, not its emergence. A single mechanism, \term{action-visitation staleness} (how long ago an option was last tried), is linked to both Free biases, and directly capping staleness removes the post-decision effect. Deep Q-Network (DQN) replications and a convolutional ``ChoiceRoom'' experiment test whether the effects survive neural-network agents: choice overload does, while dissonance is almost eliminated by experience replay, which points to memory decay as the amplifier.
+
+\begin{note}{Why this is interesting.}
+If human-like ``irrationality'' can emerge from the ordinary mathematics of learning from your own choices, then some biases need not be quirks of emotion; they may be side effects that any learner with limited memory is exposed to. That matters for psychology (a mechanistic, parsimonious account), for neuroscience (the brain is partly a reward-learning machine with imperfect memory), and for AI (the same side effects could appear in artificial agents). The paper is careful to call these \emph{candidate} mechanisms in \emph{small} agents, not proven explanations of human behaviour.
+\end{note}
+
+\begin{note}{The paper at a glance.}
+Venue: IEEE MoSICom 2026 (BITS Pilani Dubai), Computational Neuroscience track; accepted with revisions. Authors: Ronak Daniel (Dept.\ of Artificial Intelligence) and Avinash Tandle (Dept.\ of Electronics and Telecommunication), MPSTME, NMIMS University, Mumbai. Length: 6 pages, IEEE conference format. Keywords: computational neuroscience, computational psychiatry, reinforcement learning, temporal-difference learning, cognitive bias, metacognition, decision-making, Q-learning, deep reinforcement learning. Code: \url{https://github.com/danielronak/CompPsy-RL}.
+\end{note}
+
+% =====================================================================
+\section{Reinforcement Learning From Zero}
+
+Every experiment in the paper is built on RL, so we start there.
+
+\subsection{The setup: agent, environment, reward}
+An \term{agent} is a decision-maker. It lives in an \term{environment}. At each \term{time step} $t$ the agent is in some \term{state} $s_t$, takes an \term{action} $a_t$, and receives a numerical \term{reward} $r_t$. Its goal is to choose actions that maximise the total reward it collects.
+
+\begin{note}{Real-world analogy.}
+State = ``what the situation looks like right now.'' Action = ``what I decide to do.'' Reward = ``how good that turned out, as a number.'' A dog learning tricks: state = your hand signal, action = sit/roll/beg, reward = treat or no treat.
+\end{note}
+
+\subsection{Value, and the action-value function $Q$}
+The agent needs to estimate ``how good is each action?'' It stores a number called a \term{value estimate}. The key object is the \term{action-value function}, written $Q(a)$ (or $Q(s,a)$ when the state matters): the agent's current estimate of the reward it expects from action $a$. In all the tabular experiments the estimates start at $Q=0$ before any learning.
+
+\subsection{Learning rule: temporal-difference (TD) update}
+The agent improves $Q$ every time it sees a reward:
+\begin{equation}
+Q(a_t) \leftarrow Q(a_t) + \alpha\,[\,r_t - Q(a_t)\,]. \label{eq:td}
+\end{equation}
+\begin{itemize}
+\item $r_t - Q(a_t)$ is the \term{prediction error} (also \term{TD error}): ``how surprised was I?'', the gap between the reward received and the reward expected.
+\item $\alpha$ (``alpha'') is the \term{learning rate}. It controls how much each surprise moves the estimate. The paper uses $\alpha=0.1$ for all tabular agents.
+\item $\leftarrow$ means ``becomes'': replace the old $Q$ with the new one.
+\end{itemize}
+So: \emph{new estimate = old estimate + a fraction of the surprise.} Repeated many times, $Q(a)$ settles near the average reward of action $a$. With a constant $\alpha$ it never settles exactly; it keeps jiggling around the true value because each new reward nudges it. That jiggle matters for Experiment 1.
+
+\begin{note}{Why prediction error matters for neuroscience.}
+Bursts of the neurotransmitter \term{dopamine} behave very much like the $r_t - Q(a_t)$ term (Schultz, Dayan \& Montague, 1997). That correspondence (``dopamine $\approx$ TD prediction error'') is why RL is taken seriously as a model of real brains, and it is the bridge the paper stands on.
+\end{note}
+
+\subsection{The discount factor $\gamma$}
+When actions have long-term consequences, future rewards are worth slightly less than immediate ones. The \term{discount factor} $\gamma$ (``gamma'', between 0 and 1) sets how far-sighted the agent is. $\gamma=0$ means only the immediate reward matters. Experiment 1 uses $\gamma=0$ because it is a bandit problem (below) where each reward is immediate. The gridworld of Experiment 2 uses $\gamma=0.99$ because reaching a goal takes many steps.
+
+\subsection{Multi-armed bandits}
+A \term{multi-armed bandit} is the simplest RL problem: one state and $K$ possible actions (``arms'', like the levers of $K$ slot machines). Each arm pays a random reward from its own fixed distribution, and the agent must learn which pays best. $K$ is always the number of options. Bandits strip away navigation and planning so the paper can isolate the act of \emph{choosing between options}, which is what all four biases are about.
+
+\subsection{Exploration vs.\ exploitation, and $\epsilon$-greedy}
+If the agent always picks the arm it currently thinks is best (\term{exploitation}), it may never discover that another arm is better. So it must sometimes try others (\term{exploration}). The standard compromise is \term{$\epsilon$-greedy}: with probability $\epsilon$ (``epsilon'') pick a random arm, otherwise pick the current best. $\epsilon$ can start at some value and \term{decay} toward a floor. In Experiment 4 you will see $\epsilon_0=0.1$ (start with 10\% random choices), $\epsilon_{\text{decay}}=0.999$ (multiply $\epsilon$ by this every step), and $\epsilon_{\min}=0.02$ (never below 2\%).
+
+\subsection{Policy $\pi$ and its entropy}
+The \term{policy} $\pi$ (``pi'') is the agent's rule for choosing actions, formally a probability for each action. A confident policy puts almost all its probability on one option; an undecided one spreads it evenly. The spread is measured with \term{entropy} (Section~9.3). Low entropy = concentrated/decisive; high entropy = spread out/undecided.
+
+\subsection{Tabular vs.\ function approximation (and DQN)}
+When there are few states and actions, the agent can store one $Q$ number per action in a table: \term{tabular RL} (Experiments 1--4). When states are huge (for example images), a neural network estimates $Q$ instead: \term{function approximation}. A \term{Deep Q-Network (DQN)} (Mnih et al., 2015) is such a network, trained with two tricks:
+\begin{itemize}
+\item \term{Experience replay}: store past transitions (state, action, reward, next state) in a \term{replay buffer} and train on random mini-batches drawn from it, rather than only on the latest experience. This is central to the DQN results.
+\item \term{Target network}: a slowly updated copy of the network that provides stable learning targets. ``Sync every 50 steps'' means the copy is refreshed every 50 steps.
+\end{itemize}
+A \term{convolutional DQN (CNN-DQN)} uses a network designed for images; it is used in ChoiceRoom (Section 13).
+
+\subsection{Memory decay (forgetting)}
+Standard Q-learning never forgets: an estimate only changes when that action is taken. The paper adds a simple forgetting rule. Every step, the value of each action that was \emph{not} taken shrinks a little:
+\begin{equation}
+Q(a') \leftarrow Q(a')\cdot(1-\lambda)\qquad\text{for every action } a' \text{ not taken this step.} \label{eq:decay}
+\end{equation}
+$\lambda$ (``lambda'') is the \term{decay rate}. $\lambda=0$ means perfect memory; $\lambda=0.001$ means an unused value loses 0.1\% per step (after 1{,}000 unused steps it has lost about 63\%); $\lambda=0.01$ is ten times faster. Decay toward zero is one simple way to model forgetting, and the same kind of rule has been used to model rats' choices (``forgetting Q-learning''). This single ingredient drives most of the paper.
+
+% =====================================================================
+\section{The Statistics You Need, Explained Plainly}
+
+\subsection{Seeds, mean, and $\pm$ standard deviation}
+Every condition is run with 20 \term{random seeds} (a seed fixes the random-number generator so a run is repeatable; 20 seeds = 20 independent repetitions, numbered 0--19). A result like ``$+1.326\pm0.364$'' means the \term{mean} across the 20 runs was 1.326 and the \term{sample standard deviation} was 0.364. ``Sample'' standard deviation divides by $n-1$ (19) instead of $n$ (20), which is the standard, slightly more conservative choice. Small spread relative to the mean = consistent across runs.
+
+\subsection{The $t$-test, degrees of freedom, and the $p$-value}
+A \term{$t$-test} asks whether a difference could be due to chance. It produces a \term{$t$-statistic}: roughly, the size of the difference divided by its noise. The \term{$p$-value} is the probability of seeing a difference at least this large if there were truly no effect. Small $p$ = unlikely to be chance; conventionally $p<0.05$ counts as \term{statistically significant}. ``$p<10^{-11}$'' means less than one in a hundred billion. \term{Two-tailed} means the test looks for a difference in either direction. ``ns'' means not significant.
+
+The paper uses two kinds of $t$-test:
+\begin{itemize}
+\item \term{Paired $t$-test} (Experiment 1). Each committed agent has an observer twin that shares its seed and its first 500 steps. The test looks at the 20 within-pair differences. Its \term{degrees of freedom} are $df=19$ (number of pairs minus one), written $t(19)$.
+\item \term{Independent-samples $t$-test} (Experiment 4 and the deep-RL experiments). Two separate groups of 20 runs are compared, so $df=38$ (40 runs minus 2), written $t(38)$.
+\end{itemize}
+Degrees of freedom simply tell the reader which reference distribution was used to turn $t$ into $p$; with more data, a given $t$ gives a smaller $p$.
+
+\subsection{Cohen's $d$: effect size}
+A $p$-value says an effect is unlikely to be chance but not how big it is. \term{Cohen's $d$} expresses the difference in units of standard deviation. Rules of thumb: 0.2 small, 0.5 medium, 0.8 large. The paper's $d=3.64$ means the committed and observer agents are separated by more than three and a half standard deviations: their distributions barely overlap.
+
+\begin{note}{Why report $p$ and $d$ together?}
+$p$ answers ``is it real?''; $d$ answers ``is it big?'' A huge sample can make a trivial effect significant. Reporting both is good practice.
+\end{note}
+
+\subsection{Confidence interval (95\% CI)}
+A \term{95\% confidence interval} is a range constructed so that, across repeated experiments, 95\% of such ranges would contain the true value. ``$\mathcal{G}=+8.38\%$, 95\% CI $[+8.22\%, +8.54\%]$'' means the best estimate is 8.38\% and the plausible range is very narrow. When a CI for a difference excludes zero, the difference is significant.
+
+\subsection{Correlation $r$}
+The \term{Pearson correlation} $r$ measures how closely two quantities move together, from $-1$ to $+1$. $r=0$: no linear relationship; $r=0.95$: very strong positive relationship. Correlation shows association, not causation, which is exactly why the paper added a direct intervention (Section 10.4).
+
+\subsection{Multiple comparisons and Holm--Bonferroni}
+If you run many tests, some look significant by luck (20 tests at $p<0.05$ give about one false alarm on average). \term{Holm--Bonferroni correction} adjusts for this. Sort the $m$ $p$-values from smallest to largest; compare the smallest with $0.05/m$, the next with $0.05/(m-1)$, and so on, stopping at the first that fails. Equivalently, each $p$ can be converted into an \term{adjusted $p$-value} and compared with 0.05.
+
+The paper reports \emph{uncorrected} $p$-values in the text, applies Holm--Bonferroni across the contrasts within each experiment, and says explicitly when a result does not survive. The one that does not: Experiment 4's regret increase has $p=0.031$ uncorrected but $0.063$ after correction across Experiment 4's four contrasts, so the paper calls it a \emph{trend}.
+
+\subsection{Per-seed correlation and Fisher-$z$}
+To summarise a correlation computed separately in each of 20 seeds, you cannot simply average the 20 $r$ values, because $r$ is squeezed near $\pm1$. The \term{Fisher $z$-transformation} converts each $r$ to a scale where averaging is valid; you average there and convert back. ``Per-seed mean $r=0.95$, 95\% CI $[0.94, 0.95]$'' means: correlate staleness with divergence within each seed, then combine the 20 correlations this way. This avoids \term{pseudo-replication}, the error of pooling all time points from all seeds into one giant sample that is not really independent and so overstates certainty.
+
+\subsection{Why the paper uses two statistical philosophies}
+\begin{itemize}
+\item \textbf{Stochastic experiments} (Experiments 1 and 4, and the deep-RL experiments) are genuinely noisy: outcomes vary from run to run. Here $t$-tests and $p$-values are meaningful, and correction is applied.
+\item \textbf{Deterministic self-model experiments} (Experiment 2, and the mechanism of Experiment 3): the effect follows almost mechanically from the equations, with little randomness. A $t$-test here would produce an astronomically small $p$ that only reflects the absence of noise, dressing a mathematical certainty up as a discovery. So the paper reports magnitudes, dose-response curves, and confidence intervals instead.
+\end{itemize}
+
+\begin{note}{This is a strength, not a dodge.}
+Being explicit that a deterministic effect should be shown by its size and its dose-response, not by a meaningless $p<10^{-50}$, signals statistical maturity. Be ready to explain it.
+\end{note}
+
+\subsection{Dose-response and interventions}
+A \term{dose-response} relationship means the effect changes smoothly as you turn a knob (more decay $\to$ more divergence). An \term{intervention} means changing a proposed cause directly while holding everything else fixed, and checking whether the effect changes. Correlation says two things go together; a clean intervention says changing one changes the other. The paper uses both.
+
+% =====================================================================
+\section{The Four Biases as Psychology}
+
+\subsection{Cognitive dissonance / ``spreading of alternatives''}
+\term{Cognitive dissonance} (Festinger, 1957) is the discomfort of holding conflicting attitudes or of acting against them. Brehm (1956) showed a behavioural signature: after people choose between two similarly liked items, they rate the chosen one higher and the rejected one lower than before, as if justifying the choice. This is called \term{spreading of alternatives}.
+
+Chen \& Risen (2010) pointed out a problem: if a person already slightly preferred one item, or if their ratings are noisy, then the item they choose tends to be the one they were already leaning toward. Re-measuring will then show a ``spread'' even if choosing changed nothing. This is a \term{selection effect} (also called the revealed-preference critique). Any credible model of dissonance has to separate the effect of choosing from this selection effect.
+
+\subsection{Impostor syndrome}
+The \term{impostor phenomenon} (Clance \& Imes, 1978) is persistent self-doubt despite objective competence. Katyal, Huys, Dolan \& Fleming (2025), studying over 1{,}000 people, traced a \term{transdiagnostic} (cutting across disorders) form of underconfidence to a specific mechanism: people integrate positive feedback about their own performance less than negative feedback when forming a global belief about their ability. Experiment 2 implements this rule.
+
+\subsection{Self-handicapping}
+\term{Self-handicapping} (Berglas \& Jones, 1978) is adopting an obstacle that hurts your performance so that a failure can be blamed on the obstacle rather than on your ability. In their experiment, people who had experienced success they could not explain (\term{noncontingent success}) chose a performance-impairing drug far more often than controls: 70\% versus 13\%, roughly a $5.4\times$ shift.
+
+\subsection{Choice overload}
+\term{Choice overload} (Iyengar \& Lepper, 2000; popularised by Schwartz, 2004) is the finding that more options can make people less likely to choose at all. In their jam study, about 30\% of shoppers bought from a display of 6 jams, but only about 3\% from a display of 24. \term{Satisficing} (accepting the first ``good enough'' option instead of searching for the best) is the rule Experiment 4 uses for its opt-out version.
+
+% =====================================================================
+\section{The Central Framework: ``Free'' vs.\ ``Architectural'' Biases}
+
+\begin{note}{Free (dynamics-driven) biases.}
+Appear in a standard, single-tier agent with no special additions: no change to the reward function $R(s,a)$, no extra ``self'' variables, no added loss terms. They arise because choosing one action gives you no new information about the actions you did not take. If memory of those actions decays, their estimates become stale, and distortions follow. \textbf{Cognitive dissonance and choice overload are Free.}
+\end{note}
+
+\begin{note}{Architectural (metacognitive) biases.}
+Require a second tier: a \term{self-model} (a running estimate of ``how competent am I?'') on top of the ordinary decision-maker, with an explicitly asymmetric update rule. A standard agent keeps its value estimates consistent with its behaviour: it cannot act competently while believing it is incompetent. So impostor-like behaviour does not appear on its own; the rule has to be programmed in. \textbf{The impostor-like gap and self-handicapping are Architectural.} Experiments 2 and 3 therefore test the \emph{consequences} of a designed mechanism, not its emergence.
+\end{note}
+
+Why this dividing line matters: it says some ``irrational'' behaviour may come for free from learning from your own choices, while other behaviour needs a specific extra structure. The revised paper is careful to say ``two biases emerge from the dynamics, and two appear only with a programmed self-model.'' The first version's phrase ``three out of four biases emerge'' was removed after review, because self-handicapping depends on the programmed self-model.
+
+% =====================================================================
+\section{Experiment 1 --- Cognitive Dissonance}
+
+\subsection{Hypothesis}
+A plain Q-learning agent with memory decay, after committing to one of two truly identical options, will come to value the chosen one above the rejected one. The divergence should grow with the decay rate, be absent in an agent that keeps sampling both options, and be separable from the selection effect that Chen \& Risen described.
+
+\subsection{Environment and why it is built this way}
+Two bandit arms, both paying rewards drawn from the same \term{Gaussian} (normal) distribution with mean $\mu=5.0$ and standard deviation $\sigma=1.0$. Because the arms are \term{ground-truth identical}, there is no truly better arm, so no divergence can come from a real preference. A divergence can still come from \emph{chance} differences in the agent's estimates, and the zero-decay condition measures that part. Extra conditions:
+\begin{itemize}
+\item \textbf{Near-tied} ($\Delta=0.1$): the arms differ by a tiny 0.1, to check the result holds when a small real difference exists.
+\item \textbf{Decay sweep} $\lambda\in\{0.0, 0.001, 0.01\}$: no forgetting, standard forgetting, fast forgetting.
+\item \textbf{Endogenous choice}: the agent is not forced to commit; it keeps choosing freely with $\epsilon$-greedy.
+\end{itemize}
+
+\subsection{The agent and the procedure, step by step}
+\begin{enumerate}
+\item \textbf{Learning.} Ordinary Q-learning, equation~(\ref{eq:td}), with $\gamma=0$ and $\alpha=0.1$, plus decay on the unchosen arm, equation~(\ref{eq:decay}).
+\item \textbf{Exploration phase}: steps 1--500 ($T_1=500$), $\epsilon$-greedy with $\epsilon=0.1$.
+\item \textbf{Commitment}: at step 500, the agent commits to the arm it has pulled most.
+\item \textbf{Committed phase}: steps 501--1500 ($T_2=1000$). Only the committed arm is pulled and only its value is updated. The rejected arm is never refreshed, so under decay its value shrinks every step. This is called a \term{binding commitment}: the choice actually constrains what the agent experiences and learns.
+\item \textbf{Observer control}: a paired twin with the same seed shares the first 500 steps, then keeps learning about \emph{both} arms (in the code it receives and learns from both arms' rewards at every step). It is the \term{counterfactual}: what the estimates would look like from the same start if nothing had been committed to.
+\end{enumerate}
+
+\subsection{The metric, term by term}
+\begin{equation}
+\Delta Q_{\text{excess}}(t) = \underbrace{[Q_{\text{chosen}}(t)-Q_{\text{rejected}}(t)]_{\text{committed}}}_{\text{gap in the committing agent}} - \underbrace{[Q_{\text{chosen}}(t)-Q_{\text{rejected}}(t)]_{\text{observer}}}_{\text{gap in its non-committing twin}}.
+\end{equation}
+\term{Excess value divergence} is the chosen-minus-rejected gap in the committed agent, minus the same gap in its observer twin. Subtracting the twin removes whatever gap would have existed anyway, leaving the part associated with committing. Positive = the agent values its chosen option above the rejected one beyond what its twin does: a spreading-of-alternatives signature. ``Div.\ (+100)'' is measured 100 steps after commitment; ``Final Div.'' at the end of the run.
+
+\subsection{Results --- what every number means}
+\begin{itemize}
+\item \textbf{Primary (identical arms, $\lambda=0.001$).} At 100 steps after commitment: $+1.326\pm0.364$, paired $t(19)=16.29$, $p<10^{-11}$, $d=3.64$. By the end of the run: $+3.489\pm0.219$. Translation: committed agents value the chosen arm well above the rejected arm, the gap keeps growing as long as the rejected arm goes unvisited, and the effect is extremely unlikely to be chance and very large.
+\item \textbf{Near-tied ($\Delta=0.1$).} $+1.338\pm0.367$ at 100 steps, $+3.520\pm0.216$ at the end, $d=3.65$: the same result when a tiny real difference exists.
+\item \textbf{Zero decay ($\lambda=0$).} $+0.340\pm0.335$ at 100 steps and $+0.331\pm0.306$ at the end. Small but reliable: $t(19)=4.84$, $p=1.1\times10^{-4}$. See the next subsection for why this is not zero.
+\item \textbf{High decay ($\lambda=0.01$).} $+4.340\pm0.330$ at 100 steps and $+4.995\pm0.173$ at the end.
+\item \textbf{Dose-response.} Final divergence rises monotonically with decay: $+0.331\to+3.489\to+4.995$. Standard decay amplifies the zero-decay residual about tenfold.
+\item \textbf{Endogenous choice} (no forced commitment): $+0.263\pm0.792$ at the end. Small and variable: when the agent keeps exploring, it keeps refreshing both arms and the divergence stays small. This supports the idea that commitment acts by creating \emph{asymmetric future visitation}.
+\item \textbf{Observer control}: $+0.060\pm0.341$ at 100 steps, $-0.051\pm0.384$ at the end. Essentially zero, as it should be.
+\end{itemize}
+
+\subsection{Why the no-decay control is not zero: the selection effect}
+This is the most important conceptual point to be able to explain.
+
+The agent commits to the arm it pulled most, which is the arm whose estimate happened to be higher during exploration. Because estimates jiggle (Section 2.3), the \emph{other} arm tends to be the one whose estimate happened to be on the low side when it was last updated. After commitment, the rejected arm is never updated again. With no decay, its estimate simply stays frozen at that chance-low value, while the chosen arm's estimate keeps being refreshed and sits close to the true mean. So a small gap remains even without forgetting. This is exactly the kind of selection effect Chen \& Risen described for humans: the choice \emph{reflects} a chance difference in the estimates rather than \emph{creating} one.
+
+To make it concrete (from re-running the code, not a number printed in the paper): with $\lambda=0$, at the moment of commitment the rejected arm's estimate averaged about 4.67, below the true value of 5.0, and it stayed at 4.67 to the end, while the chosen arm's estimate averaged about 4.95. With $\lambda=0.001$, the rejected arm's estimate fell from about 4.07 at commitment to about 1.51 by the end.
+
+So the paper's position is: identical arms rule out a \emph{true} preference, but not chance differences in the agent's estimates. The selection effect exists in agents too ($+0.33$); memory decay amplifies it about tenfold ($+3.49$). The paper no longer claims the selection effect is ruled out.
+
+\subsection{Reading Table I (the dose-response table)}
+Columns: Condition; $\lambda$ (decay rate); Div.\ (+100); Final Div.; Role (what the row shows).
+
+\begin{center}\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Condition & $\lambda$ & Div.\ (+100) & Final Div. & Role \\
+\midrule
+Primary (identical arms) & 0.001 & $+1.326\pm0.364$ & $+3.489\pm0.219$ & Standard ($d=3.64$) \\
+Near-tied ($\Delta=0.1$) & 0.001 & $+1.338\pm0.367$ & $+3.520\pm0.216$ & Replicated ($d=3.65$) \\
+No-decay baseline & 0.000 & $+0.340\pm0.335$ & $+0.331\pm0.306$ & Selection effect only \\
+High-decay stress test & 0.010 & $+4.340\pm0.330$ & $+4.995\pm0.173$ & Monotonic response \\
+Endogenous choice & 0.001 & --- & $+0.263\pm0.792$ & Asymmetric sampling \\
+Observer control & 0.001 & $+0.060\pm0.341$ & $-0.051\pm0.384$ & Counterfactual \\
+\bottomrule
+\end{tabular}
+\end{center}
+Read top to bottom: the effect is large on identical arms, replicates on near-tied arms, shrinks to a small selection effect without decay, grows with more decay, stays small without forced commitment, and is absent in the observer. Each row rules out an alternative explanation.
+
+\subsection{Reading Figure 1}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{dose_response_ablation.png}
+\caption*{Paper Fig.~1. Left: divergence versus decay rate. Right: the control conditions.}
+\end{figure}
+Left panel: final divergence rising as $\lambda$ increases, the dose-response made visual. The leftmost point (no decay) is small but above zero: the selection effect. Right panel: divergence near zero for the observer, small for endogenous choice ($+0.263$), and largest under high decay.
+
+% =====================================================================
+\section{Experiment 2 --- Impostor-like Underconfidence}
+
+\subsection{Hypothesis}
+If an agent updates its global self-belief by discounting good news about itself (the Katyal et al.\ rule), it will end up objectively competent but persistently underconfident. The paper is explicit that this is a direct consequence of the programmed rule: the experiment shows its size and sets up Experiment 3.
+
+\subsection{The dual-tier (metacognitive) architecture}
+The environment is a \term{multi-task gridworld}: a $7\times7$ grid the agent moves around in, with several tasks so that ``overall competence'' is meaningful. The agent learns for 500 \term{episodes} (an episode is one complete attempt at a task) with $\gamma=0.99$ and $\epsilon=0.1$. It has two tiers:
+\begin{itemize}
+\item a \textbf{local self-appraisal} $c_{\text{local}}$: how well it did this episode, its normalised episode return (score scaled to $[0,1]$);
+\item a \textbf{global self-estimate} $C_{\text{global}}$: a slow-moving belief about its overall competence, updated from the local appraisals with base rate $\alpha_{\text{global}}=0.02$.
+\end{itemize}
+
+\subsection{The biased update rule, decoded}
+The size of the update to $C_{\text{global}}$ depends on the sign of the self-evaluation prediction error $\delta_c = c_{\text{local}} - C_{\text{global}}$:
+\begin{equation}
+\eta = \begin{cases} \alpha_{\text{global}}\cdot\kappa, & \text{if } c_{\text{local}} > C_{\text{global}} \text{ (good news)},\\ \alpha_{\text{global}}, & \text{otherwise (bad news).}\end{cases}
+\end{equation}
+$\eta$ (``eta'') is the effective learning rate for the self-belief, and $\kappa$ (``kappa'') is a \term{damping coefficient}. With $\kappa=0.2$, good news is absorbed at only 20\% of the normal rate, while bad news is absorbed fully. The symmetric control uses $\kappa=1.0$.
+
+\subsection{The metric}
+The \term{calibration gap} $\mathcal{G}$ = objective performance $-$ $C_{\text{global}}$: how much the agent's true competence exceeds its self-assessment. Positive = underconfident.
+
+\subsection{Results --- what every number means}
+The damped agent reaches objective competence $0.932\pm0.002$, but its self-estimate settles at $0.848\pm0.002$: a gap of $\mathcal{G}=+8.38\pm0.34\%$ (95\% CI $[+8.22\%, +8.54\%]$), in every one of the 20 seeds. The symmetric control tracks its true performance almost exactly: $\mathcal{G}=-0.02\pm0.15\%$ (95\% CI $[-0.09\%, +0.05\%]$). The tiny spreads ($\pm0.002$) show this is a near-deterministic consequence of the rule, which is why magnitudes and CIs are reported rather than a $t$-test.
+
+\subsection{Reading Table II and Figure 2}
+Table II rows: objective performance (identical, 0.932, in both agents: the bias does not hurt performance, only self-belief); $C_{\text{global}}$ (0.848 when damped, 0.932 when symmetric); the gap and its 95\% CI.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\linewidth]{calibration_gap.png}
+\caption*{Paper Fig.~2. Objective performance (green) versus global self-assessment (orange).}
+\end{figure}
+Figure 2: objective performance climbs above 90\% while the self-assessment stays lower; the persistent vertical gap between them is the $+8.38\%$. Shaded bands are $\pm1$ standard deviation across seeds.
+
+% =====================================================================
+\section{Experiment 3 --- Self-Handicapping}
+
+\subsection{Hypothesis and why it builds on Experiment 2}
+The impostor-like agent systematically over-predicts its own failure. Will it pay a real cost for an excuse? A reward-maximiser has no reason to take an obstacle that only costs reward, so any uptake is objectively irrational self-sabotage.
+
+\subsection{Design, decoded}
+Each run has 800 evaluative tests. The agent truly succeeds with probability 0.75. Before each test it decides whether to take a \term{handicap} that:
+\begin{itemize}
+\item costs reward directly ($R=-2.0$ at the reference setting) and never improves the outcome; and
+\item has one benefit: if the agent fails while handicapped, the hit to its self-confidence is reduced by 70\% (the update is $\delta_c\cdot0.3$ instead of $\delta_c\cdot1.0$). This is the ``I failed because of the handicap'' excuse.
+\end{itemize}
+The decision is \term{anticipatory} (model-based): the agent weighs the expected ego-protection, scaled by its \emph{own} expected chance of failure, against the certain penalty:
+\begin{equation}
+\text{advantage} = \beta\,(1 - C_{\text{global}}) + R_{\text{penalty}},\qquad P(\text{handicap}) = \frac{1}{1+e^{-\text{advantage}/T}}.
+\end{equation}
+$\beta=3$ is the \term{esteem weight} (how much the agent values protecting its self-image), $T=0.5$ is a temperature that controls how sharply the choice follows the advantage, and the S-shaped \term{logistic function} turns the advantage into a probability. Because the impostor's $C_{\text{global}}$ is too low, its $(1-C_{\text{global}})$ is too high, so it over-values the excuse.
+
+\begin{note}{The honest scoping condition.}
+This requires the choice to be anticipatory, using the agent's miscalibrated failure expectation. A purely model-free agent that learns only from outcomes it experiences does not self-handicap. The paper states this openly as a limitation.
+\end{note}
+
+\subsection{Results --- what every number means}
+At $R=-2.0$, impostor agents handicap themselves on $34.8\pm3.6\%$ of tests, versus $7.3\pm2.5\%$ for calibrated agents: a $4.77\times$ shift, of similar order to the human $5.4\times$. In doing so they lose real reward (average return 0.05 versus 0.60), paying to protect a self-image their performance does not justify. The effect is \term{cost-bounded}: as the penalty grows, handicapping falls and vanishes by $R=-5.0$. The impostor-versus-control gap holds across esteem weights $\beta\in\{2.5, 5, 10\}$.
+
+The revised paper is careful about the human comparison: the agent's ratio changes with the penalty (see the table), so the match to $5.4\times$ at one penalty is a qualitative parallel, not a calibrated reproduction.
+
+\subsection{Reading Table III (the penalty dose-response)}
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Penalty $R$ & Impostor & Calibrated & Ratio \\
+\midrule
+$-0.5$ & 82.7\% & 50.8\% & $1.6\times$ \\
+$-1.0$ & 69.2\% & 31.9\% & $2.2\times$ \\
+$-2.0$ & 34.8\% & 7.3\% & $4.8\times$ \\
+$-3.0$ & 9.1\% & 1.1\% & $8.7\times$ \\
+$-5.0$ & 0.3\% & 0.0\% & --- \\
+\bottomrule
+\end{tabular}
+\end{center}
+Down a column: higher cost means less handicapping for both agents (cost-boundedness). Across the ratio column: the impostor's relative over-handicapping grows as the cost rises, because the calibrated agent stops sooner. The $-2.0$ row is the reference setting quoted in the text.
+
+% =====================================================================
+\section{Experiment 4 --- Choice Overload}
+
+\subsection{Hypothesis}
+As the number of near-equal options $K$ grows, the agent should separate the options less well and, given a safe way to walk away, should commit less often.
+
+\subsection{Environment and agent}
+$K\in\{2,4,8,16\}$ arms. Each arm's mean is drawn uniformly within $\pm0.05$ of 5.0, so all arms are nearly tied, and each arm's rewards have standard deviation 1.0. The agent is tabular Q-learning ($\alpha=0.1$) trained for 2{,}000 steps with $\epsilon$-greedy: $\epsilon_0=0.1$, $\epsilon_{\text{decay}}=0.999$, $\epsilon_{\min}=0.02$. (The first version of the paper said $\epsilon_0=1.0$; the code actually used 0.1, and the paper was corrected.)
+
+\subsection{The metrics, decoded}
+\begin{itemize}
+\item \textbf{Raw entropy} $H(\pi) = -\sum_i p_i \log p_i$, computed in the code from a softmax over the agent's current $Q$-values and averaged over the last 50 steps. Zero means all probability on one arm; the maximum, $\log K$, means perfectly even.
+\item \textbf{Normalised entropy} $\hat H = H(\pi)/\log K$, rescaled to $[0,1]$ so different $K$ can be compared. 1 = completely even; lower = more concentrated.
+\item \textbf{Convergence step} (commitment latency): the first step at which the agent picks the same arm 20 times in a row.
+\item \textbf{Mean regret}: per step, the reward of the truly best arm minus the reward actually received, averaged over the run. Higher = worse decisions.
+\item \textbf{Deferral rate} (opt-out version): the agent also has a safe opt-out worth a known 4.85 (slightly below the arms' mean). When not exploring, it commits to the arm with the highest \term{lower confidence bound} $Q(a) - \beta/\sqrt{n(a)}$ (with $\beta=1.5$ and $n(a)$ the number of times arm $a$ has been tried) only if that bound beats 4.85; otherwise it defers. The $\beta/\sqrt{n(a)}$ term is an uncertainty penalty that shrinks as an arm is tried more, so an arm must be both good and well tested to clear the bar. The deferral rate is the fraction of decisions on which the agent walks away: the analogue of leaving the shop without buying jam.
+\end{itemize}
+
+\subsection{Results --- what every number means}
+\begin{itemize}
+\item \textbf{Entropy falls}: normalised entropy goes from $0.943$ ($K=2$) to $0.718$ ($K=16$); $t(38)=-20.45$, $p=4.19\times10^{-22}$. Note the direction: lower entropy means the agent's values became \emph{more unequal}, not more uniform. With many near-tied arms, each arm is tried less, so the agent ends up with a few arms it has learned well and many it has barely sampled, and its preferences concentrate on an arbitrary subset. The paper calls this \term{exploration dilution}, as opposed to uniform indecision.
+\item \textbf{Regret rises}: $t=2.24$, uncorrected $p=0.031$, but $p=0.063$ after Holm--Bonferroni across Experiment 4's four contrasts, so it is reported as a \emph{trend}.
+\item \textbf{Commitment latency}: $17.40\to27.60$ steps ($+58.6\%$), but $t=1.24$, $p=0.222$, not significant; reported openly as a boundary condition.
+\item \textbf{Deferral} (the cleanest human parallel): the deferral rate rises from $0.61$ ($K=2$) to $0.86$ ($K=16$); $t=6.52$, $p<10^{-6}$, $d=2.06$. Equivalently, commitment falls from 39\% to 14\%, in the same direction as Iyengar \& Lepper's 30\% to 3\%. Mechanism: with more near-tied arms, each is tried less, its confidence bound stays loose, and fewer arms clear the bar.
+\end{itemize}
+
+\subsection{Reading Table IV}
+\begin{center}\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Metric & $K=2$ & $K=4$ & $K=8$ & $K=16$ \\
+\midrule
+Norm.\ entropy $\hat H$ & $0.943\pm0.028$ & $0.950\pm0.027$ & $0.847\pm0.034$ & $0.718\pm0.041$ \\
+Convergence step & $17.40\pm18.3$ & $19.95\pm20.8$ & $25.50\pm27.7$ & $27.60\pm31.9$ \\
+Mean regret & $0.024\pm0.031$ & $0.028\pm0.033$ & $0.025\pm0.036$ & $0.046\pm0.033$ \\
+Deferral rate & $0.607\pm0.156$ & $0.672\pm0.155$ & $0.675\pm0.127$ & $0.859\pm0.074$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Scan left to right: entropy falls (from $K=4$ on), latency grows, regret ends highest at $K=16$, and deferral rises. The large standard deviations in convergence step and regret are why those two contrasts are weak. The tests reported compare $K=16$ with $K=2$.
+
+% =====================================================================
+\section{Synthesis --- The Shared ``Staleness'' Mechanism}
+
+\subsection{Staleness, defined}
+\term{Action-visitation staleness} $\tau_a(t) = t - \max\{t'\le t : a_{t'}=a\}$: for option $a$ at time $t$, the number of steps since it was last chosen. ($\tau$ is ``tau''.) A just-chosen option has $\tau=0$; a long-ignored one has large $\tau$.
+
+\subsection{How staleness produces both Free biases}
+\begin{itemize}
+\item \textbf{Dissonance}: after commitment the rejected arm is never chosen, so its $\tau$ grows without limit, and under decay its value keeps shrinking (in the primary condition it falls to about 1.5 by the end). The chosen-minus-rejected gap grows.
+\item \textbf{Choice overload}: with $K$ near-tied arms, each is visited roughly once every $K$ steps, so expected staleness grows in proportion to $K$. More options mean staler, less reliable estimates and weaker separation between options.
+\end{itemize}
+
+\subsection{The correlational evidence}
+\begin{itemize}
+\item In Experiment 1, the rejected arm's staleness correlates with excess divergence: per-seed mean $r=0.95$, 95\% CI $[0.94, 0.95]$, $p<10^{-20}$, across 20 seeds (Fisher-$z$ combined).
+\item In a companion choice-overload simulation ($\epsilon_0=0.2$), mean staleness correlates with policy entropy: $r=0.82$, $p<10^{-20}$, across 80 runs (4 values of $K$ $\times$ 20 seeds). Because these runs are pooled over the four values of $K$, the correlation partly reflects differences \emph{between} conditions, and the paper says so.
+\end{itemize}
+These are correlations. On their own they do not show that staleness causes the effect, which is why the reviewers asked for a direct test.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{shared_mechanism_staleness.png}
+\caption*{Paper Fig.~3. Left: rejected-arm staleness vs.\ divergence. Right: mean staleness vs.\ policy entropy.}
+\end{figure}
+
+\subsection{The staleness intervention (new in the revised paper)}
+\textbf{The idea.} If staleness drives the divergence, then limiting staleness, while keeping everything else the same, should reduce it. So in Experiment 1's primary condition (identical arms, $\lambda=0.001$, binding commitment), the decay rate was held fixed and one rule was added after commitment: any arm left unvisited for $c$ steps is \emph{forced} to be visited once. A forced visit pays a reward drawn from that arm's own distribution and updates that arm. The parameter $c$ is the \term{staleness cap}. ``No cap'' is exactly the original primary condition.
+
+\textbf{The result.} Final excess divergence fell steadily as the cap tightened, in all 20 seeds:
+
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Cap $c$ & Mean staleness of rejected arm & Forced visits per run & Final excess divergence \\
+\midrule
+none & 517.5 & 0 & $+3.489$ \\
+200 & 99.5 & 5 & $+2.778$ \\
+100 & 49.5 & 10 & $+2.277$ \\
+50 & 24.5 & 20 & $+1.605$ \\
+20 & 9.5 & 50 & $+0.840$ \\
+10 & 4.5 & 100 & $+0.461$ \\
+5 & 2.0 & 200 & $+0.310$ \\
+2 & 0.5 & 1000 & $-0.031$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Every capped condition differs strongly from no cap (paired $t$-tests at the end of the run; at $c=10$, $t(19)=-57.5$, $p<10^{-20}$). Within each seed, divergence and staleness rank in almost exactly the same order across caps (mean Spearman $\rho=0.98$, positive in 20 of 20 seeds). At the tightest cap, both arms are refreshed almost every step and the divergence disappears. The paper reports the no-cap, $c=50$, $c=10$ and $c=2$ values.
+
+\begin{note}{Why this matters.}
+This turns ``staleness goes together with divergence'' into ``reducing staleness, with decay held fixed, reduces divergence.'' It is the paper's strongest causal evidence for the mechanism. It applies to the dissonance effect; the choice-overload side of the staleness account is still supported only correlationally.
+\end{note}
+
+% =====================================================================
+\section{Human-Benchmark Comparison}
+
+The paper lines the agents' numbers up against the original human studies (Fig.~4), because ``same direction as human data'' is more persuasive than ``the agent did something.'' The revised paper is explicit that these are \emph{qualitative} parallels: the units, tasks and populations differ, and several agent magnitudes depend on free parameters (such as the decay rate or the handicap penalty), so numerical closeness is not quantitative equivalence.
+\begin{itemize}
+\item \textbf{Dissonance}: the chosen-minus-rejected gap 100 steps after commitment is $+1.39\pm0.33$ in committed agents versus $+0.06\pm0.34$ in observers (Q-value units). Brehm's human rating spread was $+0.81\pm0.60$ (rating-scale points). Same sign; different units.
+\item \textbf{Impostor}: the $+8.38\%$ calibration gap has the same sign as Katyal et al.'s underconfidence pattern.
+\item \textbf{Choice overload}: commitment falls 39\% $\to$ 14\%, parallel to Iyengar \& Lepper's 30\% $\to$ 3\%.
+\item \textbf{Self-handicapping}: $4.77\times$ in agents versus $5.4\times$ in humans (Berglas \& Jones), at the reference penalty.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{human_benchmarks_4panel.png}
+\caption*{Paper Fig.~4. Agent metrics (red) beside published human data (blue). Panel B's vertical axis was fixed during revision so the full calibration-gap bar is visible.}
+\end{figure}
+
+Note that the dissonance numbers here are the raw committed and observer gaps, not the excess divergence of Table I (whose 100-step value is $+1.326$).
+
+% =====================================================================
+\section{DQN Replication --- Does It Survive Neural Networks?}
+
+A sceptic could say this is all an artefact of lookup tables. So the two Free biases were re-run with DQNs: a \term{multi-layer perceptron} (MLP) with 2 hidden layers of 32 units and \term{ReLU} activations, a 5{,}000-transition replay buffer, target-network sync every 50 steps, and the \term{Adam} optimiser with learning rate $2\times10^{-3}$.
+
+\begin{note}{Reproducibility caveat.}
+The tabular results are bit-for-bit reproducible. DQN magnitudes depend slightly on the PyTorch and numerical-library versions (they are deterministic within a fixed environment), so the qualitative pattern is what is guaranteed. The paper says so.
+\end{note}
+
+\subsection{DQN choice overload: ``credit-assignment inertia''}
+DQN policies stay near maximum entropy ($\hat H\approx0.99$) for all $K$; the tabular collapse to 0.72 does not happen. Experience replay trains on mini-batches that mix past transitions from all arms, so tiny value differences between near-tied arms are averaged away and the policy stays nearly uniform. The paper calls this \term{credit-assignment inertia}. A buffer \term{ablation} (systematically varying one component) supports it: at $K=8$, normalised entropy rises with buffer size $B\in\{32,100,500,5000\}$: $0.955\to0.966\to0.989\to0.992$. Largest versus smallest buffer: $t=8.37$, $p=3.7\times10^{-10}$, $d=2.65$. Small buffers recycle recent transitions quickly, so arms stay distinguishable; large buffers average across a long history of every arm.
+
+\subsection{DQN cognitive dissonance: memory decay is the amplifier}
+With replay, a committed DQN keeps both arms' values near their true mean ($Q\approx5.0$ each), whereas in the tabular decay case the rejected arm's value falls to 1.51. The remaining divergence is only $+0.11\pm0.16$, about a 97\% reduction relative to the tabular gap at the same point ($+3.44$). The small residual is frozen sampling noise on the unchosen arm, the same selection effect as in the zero-decay tabular control. Conclusion: forgetting is the main amplifier of post-decision spreading in these agents; lossless replay removes most of it. The paper adds a caution: tabular and deep agents also differ in function approximation, so the comparison is suggestive rather than a clean isolation of decay.
+
+\subsection{Reading the DQN figure (two panels)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\linewidth]{dqn_buffer_ablation.png}\hfill
+\includegraphics[width=0.3\linewidth]{dqn_cognitive_dissonance.png}
+\caption*{Paper Fig.~5. (a) Buffer ablation. (b) DQN dissonance.}
+\end{figure}
+Panel (a): normalised entropy climbing with buffer size (the $t=8.37$ contrast). Panel (b): the small DQN residual ($+0.11$) compared with the tabular gap ($+3.44$).
+
+% =====================================================================
+\section{ChoiceRoom --- Beyond Toy States}
+
+The strongest ``it's just a toy'' objection is answered here. \term{ChoiceRoom} is a \term{procedurally generated} (randomly laid out each episode) $9\times9$ room, observed as a multi-channel image and solved by a convolutional DQN.
+
+\subsection{Why the design is clever}
+The agent must walk to one of $K$ coloured tiles placed on a ring at equal distance, so the choice is about value, not travel distance. Each colour has a near-tied hidden value ($1.0\pm0.05$) that is \emph{not} shown in the image, so the agent must learn colour $\to$ value from reward and generalise across random layouts. This forces genuine function approximation.
+
+\subsection{The metric: chance-corrected discrimination}
+Random guessing picks the best option $1/K$ of the time, so raw ``best-option rate'' is not comparable across $K$. The paper uses
+\begin{equation}
+d = \frac{\text{best-option rate} - 1/K}{1 - 1/K},\qquad d=0 \text{ chance},\ d=1 \text{ perfect}.
+\end{equation}
+This $d$ is a discrimination index, not Cohen's $d$; the paper uses the letter for both, so keep them apart.
+
+\subsection{Results --- what every number means}
+Across $K\in\{2,4,8,16\}$ (20 seeds), discrimination falls steadily: $0.41\to0.26\to0.20\to0.10$ ($K=16$ vs.\ $K=2$: $t=-4.06$, $p=2.4\times10^{-4}$, Cohen's $d=1.28$), and mean regret nearly triples: $0.010\to0.029$ ($t=9.83$, $p=5.4\times10^{-12}$). The agent stays above chance throughout: a graded decline, not a collapse to random. So choice overload survives neural function approximation in a richer, image-based environment.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{minigrid_choice_overload.png}
+\caption*{Paper Fig.~6. (A) Discrimination $d$ falls about fourfold. (B) Regret nearly triples.}
+\end{figure}
+
+% =====================================================================
+\section{Discussion, Implications, Limitations}
+
+\textbf{The claim, stated carefully.} Signatures of cognitive dissonance and choice overload can emerge without reward shaping, from asymmetric sampling and stale value estimates alone. The impostor-like gap and self-handicapping appear only with an explicitly programmed asymmetric self-model. Self-handicapping's cost bound and DQN's credit-assignment inertia are informative boundary conditions: they say \emph{when} the biases appear and when they do not.
+
+\textbf{Implications} (stated as hypotheses about larger systems, not established facts):
+\begin{itemize}
+\item post-decision revaluation may arise in any agent that combines asymmetric visitation with forgetting, and need not indicate deliberate misalignment;
+\item choice-overload-like degradation may appear in tool-using agents with many near-tied actions;
+\item asymmetric self-critique loops could decouple an agent's self-assessed competence from its real competence.
+\end{itemize}
+Whether these hold at scale is untested: the agents are small, and the deep-RL results were mixed (dissonance was largely absent in DQN).
+
+\textbf{Limitations the paper concedes.}
+\begin{enumerate}
+\item The environments are small. ChoiceRoom shows one paradigm survives CNNs, but full-scale visual environments (for example Atari) may add representation drift that interacts with these biases.
+\item The paper establishes the behavioural and representational \emph{signature} of dissonance, not the motivational tension in Festinger's theory. The mechanism may be necessary but not sufficient for the human phenomenon.
+\item Self-handicapping depends on the anticipatory (model-based) framing; a purely model-free agent does not show it.
+\end{enumerate}
+
+\begin{note}{The honest self-assessment.}
+This is a \term{sufficiency} or existence demonstration: it shows these signatures \emph{can} arise from simple mechanisms and characterises when. It is not a fit to human data. The natural next step is to test the mechanism on human choices, for example whether post-choice preference gaps grow with the time since a person last encountered the rejected option.
+\end{note}
+
+% =====================================================================
+\section{The Review and the Revision: What Changed and Why}
+
+\subsection{What the reviewers asked for}
+The paper was accepted with revisions. The reviewers' comments, and the responses:
+\begin{enumerate}
+\item \textbf{More methodological detail} (Reviewer 1). Added the settings for every experiment (learning rates, exploration rates, environment sizes, numbers of steps and episodes, self-model parameters), and a statement of seeds, what $\pm$ means, and which test is used where.
+\item \textbf{More caution relating agent behaviour to human psychology} (Reviewers 1 and 3). Human comparisons are now called qualitative parallels; phrases like ``reproduces'' and ``closely tracks'' were replaced.
+\item \textbf{Moderate causal claims and claims about larger AI systems} (Reviewer 1). Causal wording was softened throughout; the AI-alignment paragraph now states hypotheses limited to small agents.
+\item \textbf{Separate emergent from designed behaviour} (Reviewer 3). The abstract and text now say two biases emerge and two require a programmed self-model; ``three out of four emerge'' was removed.
+\item \textbf{Stronger causal validation of staleness} (Reviewer 3). Added the staleness intervention (Section 10.4); the correlations are described as correlational, and the pooled entropy correlation is flagged as partly between-condition.
+\item \textbf{Clearer statistics and reproducibility details} (Reviewer 3), and \textbf{proofreading} (Reviewer 4). Test types, degrees of freedom, sample SD, uncorrected versus Holm-corrected $p$-values; wording and reference capitalisation fixed.
+\end{enumerate}
+
+\subsection{The Experiment 1 correction}
+\textbf{What was wrong.} While building the staleness intervention, which needs to know exactly which arm is updated on each step, it became clear that the original Experiment 1 code did not enforce commitment as the paper described. After commitment, the environment did pull the committed arm, but the code credited the reward to whichever arm the agent's $\epsilon$-greedy rule had \emph{proposed}. So the rejected arm kept receiving updates (around 230 of the 1{,}000 post-commitment updates). Its value never went stale, and the gap at the decision point did not grow afterwards.
+
+\textbf{The fix.} One line: after commitment, credit the reward to the arm actually pulled. The same fix was applied to the staleness analysis. Experiment 1 and the analyses that depend on it were re-run with the same seeds and settings; the other experiments were not affected.
+
+\noindent\begin{minipage}{\linewidth}
+\textbf{What changed.}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}LL@{}}
+\toprule
+Quantity & First version & Final version \\
+\midrule
+Primary divergence at 100 steps & $+0.863\pm0.390$ ($t=9.90$, $d=2.21$) & $+1.326\pm0.364$ ($t(19)=16.29$, $d=3.64$) \\
+Primary divergence at end & $+0.375\pm0.791$ & $+3.489\pm0.219$ \\
+Near-tied (100 steps / end) & $+0.730$ / $+0.265$ & $+1.338$ / $+3.520$ \\
+No decay (100 steps / end) & $+0.090$ / $+0.159$ (``decay necessary'') & $+0.340$ / $+0.331$ (``selection effect only'') \\
+High decay (100 steps / end) & $+3.211$ / $+3.259$ & $+4.340$ / $+4.995$ \\
+Staleness--divergence correlation & $r=0.41$ & $r=0.95$ \\
+Tabular gap compared with DQN & $+0.92$ ($\approx88\%$ reduction) & $+3.44$ ($\approx97\%$ reduction) \\
+Rejected-arm value under decay & ``$\to 0$'' & falls to 1.51 \\
+Human-benchmark dissonance number & $+0.86\pm0.39$ & $+1.39\pm0.33$ (raw committed gap) \\
+Endogenous choice; observer control & unchanged & unchanged \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\end{minipage}
+
+
+\textbf{Why the conclusions survive.} The direction of every result is the same, the dose-response is still monotonic, the observer still shows nothing, and the main effect is larger and less variable. One interpretation changed: without decay, the corrected run shows a small, reliable divergence, so the paper no longer claims the Chen \& Risen selection effect is ruled out; it reports it and shows that decay amplifies it about tenfold. The correction was reported to the reviewers and the programme chairs.
+
+\subsection{Other corrections}
+\begin{itemize}
+\item Experiment 4's initial exploration rate is $\epsilon_0=0.1$; the first version said 1.0. No result changed.
+\item Experiment 4's regret increase ($p=0.031$) does not survive Holm--Bonferroni (adjusted $p=0.063$) and is now a trend.
+\item Figure 4, panel B: the vertical axis cut off the top of the bar; it now shows the full bar.
+\item The abstract was shortened to under 2{,}000 characters for the submission form, without removing any claim.
+\end{itemize}
+
+% =====================================================================
+\section{Presenting the Paper}
+
+\subsection{A suggested talk structure (about 12--15 minutes)}
+\begin{enumerate}
+\item \textbf{Hook} (1 slide). Do human biases need emotions, or can they fall out of how any learner learns?
+\item \textbf{Background} (1--2 slides). RL in one picture: prediction error, $Q$ update, the dopamine link. The four biases with their classic human studies.
+\item \textbf{The taxonomy} (1 slide). Free versus Architectural: the paper's organising idea.
+\item \textbf{Experiment 1} (2--3 slides). Identical arms, binding commitment, observer twin. Table I and Fig.~1. Spend time on the selection effect: it shows you understand the Chen \& Risen critique.
+\item \textbf{Staleness} (1--2 slides). Definition, correlation, then the intervention table. This is your strongest slide.
+\item \textbf{Experiments 2 and 3} (1--2 slides). The asymmetric self-model, the $+8.38\%$ gap, and its consequence: self-handicapping that is cost-bounded.
+\item \textbf{Experiment 4} (1 slide). Exploration dilution and the deferral collapse.
+\item \textbf{Deep RL} (1 slide). Replay removes dissonance (97\%) but choice overload survives in ChoiceRoom.
+\item \textbf{Limitations and next steps} (1 slide). Small agents, qualitative comparisons, testing on human data.
+\end{enumerate}
+
+\subsection{Questions you are likely to be asked}
+
+\begin{qa}{Isn't this trivial? You added decay, so of course the unvisited arm drops.}
+The mechanism is simple on purpose. The point is that an ordinary ingredient (forgetting what you no longer sample) is sufficient to produce the signature of post-decision spreading, without any bias in the reward. The controls show what else is needed (commitment that changes what you sample), separate it from the selection effect, and the DQN result shows the effect largely disappears when forgetting is removed. Simple, testable mechanisms are what you want in a model.
+\end{qa}
+
+\begin{qa}{Does your design rule out Chen \& Risen's critique?}
+Not completely, and the paper says so. Identical arms rule out a true preference. But the no-decay condition shows a small selection effect ($+0.33$) because the rejected arm's estimate is frozen at a chance-low value. Decay amplifies it about tenfold. So both processes exist in the agent, and the model says how much each contributes.
+\end{qa}
+
+\begin{qa}{The impostor result is just your equation. What is emergent about it?}
+Nothing, and the paper says so: it is an Architectural bias, programmed in following Katyal et al. The contribution is quantifying the gap it produces and showing its downstream consequence in Experiment 3: an objectively competent agent paying real reward for an excuse.
+\end{qa}
+
+\begin{qa}{Why no $p$-values for Experiment 2?}
+Because it is nearly deterministic; any difference would give an absurdly small $p$ that only reflects the lack of noise. Magnitudes, dose-responses and CIs are the honest summary.
+\end{qa}
+
+\begin{qa}{Your choice-overload entropy goes \emph{down}. Isn't overload supposed to mean indecision?}
+Entropy here measures how unequal the agent's learned values are. It falls because the agent ends up with well-learned values for some arms and barely learned values for others, so its preferences concentrate on an arbitrary subset. That is a different picture from uniform indecision, which is why the paper calls it exploration dilution. The cleaner parallel to the human result is the deferral experiment: commitment drops from 39\% to 14\%.
+\end{qa}
+
+\begin{qa}{How do you know staleness causes the divergence and isn't just correlated with it?}
+The intervention: with decay held fixed, capping staleness reduced divergence step by step, to essentially zero at the tightest cap, in all 20 seeds. That is a direct manipulation of the proposed cause. It covers the dissonance effect; for choice overload the staleness link is correlational.
+\end{qa}
+
+\begin{qa}{Why do DQNs not show dissonance?}
+Experience replay keeps old transitions for both arms and keeps training on them, so the rejected arm's value never fades. That is the cleanest evidence that forgetting is the amplifier. The caveat is that DQN also differs from the tabular agent in using a neural network, so this is suggestive rather than a perfect isolation.
+\end{qa}
+
+\begin{qa}{You found an error in your own code. How can we trust the results?}
+It was found because the new intervention required checking exactly which arm was updated. It was fixed, the experiment was re-run with the same seeds, every dependent number and figure was updated, and the correction was reported to the reviewers and chairs. The conclusions held and the effect became larger. All code is public, so anyone can check.
+\end{qa}
+
+\begin{qa}{Your numbers are close to the human numbers. Are you claiming the model reproduces human data?}
+No. Units, tasks and populations differ, and several agent numbers depend on free parameters. The comparisons show the same direction, not quantitative equivalence.
+\end{qa}
+
+\begin{qa}{Why 20 seeds?}
+It gives stable means and enough pairs for the tests, at modest compute. Most effects are so large ($d>2$) that more seeds would not change the conclusions. The seeds are fixed (0--19), so everything is reproducible.
+\end{qa}
+
+\begin{qa}{What does this mean for AI systems?}
+Only hypotheses: agents that commit and forget may show post-decision revaluation; agents with many near-equal tools may show choice-overload-like degradation; asymmetric self-critique could make an agent misjudge its own competence. None of this has been tested at scale.
+\end{qa}
+
+\begin{qa}{What would you do next?}
+Test the mechanism in humans. The decay account predicts that post-choice preference gaps should grow with the time since the rejected option was last encountered, and shrink when people are re-exposed to it, the human version of the staleness cap.
+\end{qa}
+
+% =====================================================================
+\section{Annotated Bibliography --- Every Reference, and Why It's Cited}
+
+The final paper cites these 20 works.
+
+\begin{description}[style=nextline,leftmargin=1.4em,itemsep=3pt]
+\item[Sutton \& Barto (2018)] \textit{Reinforcement Learning: An Introduction}. The standard RL textbook; source of the framework and the Q-learning update.
+\item[Kahneman (2011)] \textit{Thinking, Fast and Slow}. A synthesis of human departures from rationality; motivates ``biological agents are systematically biased.''
+\item[Daw, Niv \& Dayan (2005)] \textit{Nature Neuroscience}. Uncertainty-based competition between prefrontal (planning) and striatal (habit) systems; an example of RL explaining behavioural control.
+\item[Huys \& Dayan (2009)] \textit{Cognition}. A Bayesian account of behavioural inhibition and helplessness; precedent for modelling psychiatric phenomena computationally.
+\item[Dolan \& Dayan (2013)] \textit{Neuron}. ``Goals and habits in the brain''; part of the ``RL models clinical phenomena'' framing.
+\item[Brehm (1956)] The free-choice experiment showing spreading of alternatives; the human benchmark for Experiment 1.
+\item[Festinger (1957)] \textit{A Theory of Cognitive Dissonance}; cited for the phenomenon and, in the limitations, for the motivational tension the paper does not model.
+\item[Chen \& Risen (2010)] The selection-effect critique of the free-choice paradigm; Experiment 1 is designed around it and the no-decay condition measures it.
+\item[Clance \& Imes (1978)] Coined the impostor phenomenon.
+\item[Katyal, Huys, Dolan \& Fleming (2025)] \textit{Nature Communications}. Transdiagnostic underconfidence from asymmetric integration of local performance feedback; the exact rule Experiment 2 implements.
+\item[Berglas \& Jones (1978)] The drug-choice self-handicapping experiment (70\% vs.\ 13\%); the human benchmark for Experiment 3.
+\item[Iyengar \& Lepper (2000)] The jam study (30\% vs.\ 3\%); the human benchmark for Experiment 4.
+\item[Schwartz (2004)] \textit{The Paradox of Choice}; popularised choice overload and satisficing, the basis of the opt-out rule.
+\item[Schultz, Dayan \& Montague (1997)] \textit{Science}. Dopamine neurons signal reward prediction errors; the bridge between RL and the brain.
+\item[Lefebvre et al.\ (2017)] \textit{Nature Human Behaviour}. People learn more from better-than-expected outcomes (optimistic RL); related asymmetric learning, the mirror image of the impostor rule.
+\item[Bontrager et al.\ (2019)] ``Superstition'' in deep RL agents playing deceptive games; precedent for emergent bias-like behaviour in deep RL.
+\item[Nikishin et al.\ (2022)] The primacy bias in deep RL (over-weighting early experience); another emergent-bias precedent.
+\item[Nica, Khetarpal \& Precup (2022)] The paradox of choice in hierarchical RL; the closest prior RL work on choice overload.
+\item[Dubey, Griffiths \& Dayan (2022)] \textit{PLOS Computational Biology}. An RL perspective on happiness, habituation and comparisons; related RL accounts of psychological phenomena.
+\item[Mnih et al.\ (2015)] \textit{Nature}. The DQN paper; the architecture used in the deep-RL replication.
+\end{description}
+
+(The first edition of this guide also listed Maier \& Seligman, Skinner, Arkes \& Blumer and Chambon et al. They are in the project's bibliography file but are not cited in the final paper, so they do not appear in its reference list.)
+
+% =====================================================================
+\section{Master Glossary}
+
+\begin{description}[style=sameline,leftmargin=1.4em,itemsep=1pt,font=\bfseries]
+\item[Ablation] Removing or varying one component to measure its contribution (e.g.\ the buffer-size sweep).
+\item[Action-value $Q(a)$] The agent's estimate of the expected reward from action $a$; starts at 0.
+\item[Adam] A widely used neural-network optimiser.
+\item[Adjusted $p$-value] A $p$-value after correction for multiple comparisons.
+\item[Architectural bias] Requires an explicitly programmed self-model (impostor gap, self-handicapping).
+\item[Bandit ($K$-armed)] One state, $K$ actions, each paying a random reward.
+\item[Binding commitment] After the decision, only the chosen option is sampled and updated.
+\item[Calibration gap $\mathcal{G}$] Objective performance minus self-estimate; positive = underconfident.
+\item[Cohen's $d$] Mean difference divided by pooled standard deviation; about 0.8 is ``large.''
+\item[Confidence interval] Range that would contain the true value in 95\% of repeated experiments.
+\item[Convergence step] First step at which the agent picks the same arm 20 times in a row.
+\item[Cost-bounded] Self-handicapping falls as its price rises and vanishes when it is too costly.
+\item[Credit-assignment inertia] DQN's failure to separate near-tied arms because replay averages them.
+\item[Damping coefficient $\kappa$] Multiplier (0.2) that shrinks updates from good news about oneself.
+\item[Decay rate $\lambda$] Per-step shrink factor $(1-\lambda)$ applied to the values of untaken actions.
+\item[Deferral rate] Fraction of decisions on which the agent takes the safe opt-out.
+\item[Degrees of freedom ($df$)] Tells which reference distribution turns $t$ into $p$; 19 for paired, 38 for independent tests here.
+\item[Discount factor $\gamma$] Weight on future versus immediate reward.
+\item[Dose-response] The effect changes smoothly as a parameter is turned up.
+\item[DQN] Deep Q-Network: a neural net estimating $Q$, trained with replay and a target network.
+\item[Endogenous choice] The agent keeps choosing freely instead of being locked to one option.
+\item[Entropy / normalised entropy] Spread of the policy; normalised to $[0,1]$ by dividing by $\log K$.
+\item[$\epsilon$-greedy] Explore at random with probability $\epsilon$, otherwise take the current best.
+\item[Excess value divergence] Chosen-minus-rejected gap in the committed agent minus that in its observer twin.
+\item[Experience replay] Storing past transitions and training on random batches of them.
+\item[Exploration dilution] With many near-tied options, preferences concentrate on an arbitrary subset.
+\item[Fisher $z$] Transformation that allows correlations to be averaged.
+\item[Free bias] Emerges in a standard agent without added machinery (dissonance, choice overload).
+\item[Function approximation] Estimating $Q$ with a model such as a neural network instead of a table.
+\item[Holm--Bonferroni] Step-down correction for running several tests.
+\item[Intervention] Directly changing a proposed cause while holding everything else fixed.
+\item[Learning rate $\alpha$] How strongly each prediction error updates an estimate (0.1 here).
+\item[Logistic function] S-shaped function turning any number into a probability.
+\item[Lower confidence bound] $Q(a)-\beta/\sqrt{n(a)}$: a cautious estimate that penalises little-tried options.
+\item[Metacognition] Thinking about one's own thinking; here, a model of one's own competence.
+\item[Model-based vs.\ model-free] Deciding by anticipating outcomes vs.\ learning only from experienced outcomes.
+\item[Observer control] The paired twin that keeps learning about both arms after step 500.
+\item[Paired vs.\ independent $t$-test] Compares matched pairs (Exp 1) vs.\ two separate groups.
+\item[Prediction error] $r_t - Q(a_t)$: the surprise; the dopamine-like teaching signal.
+\item[Pseudo-replication] Treating non-independent data points as independent, overstating certainty.
+\item[Regret] Reward lost by not choosing the truly best option.
+\item[Sample standard deviation] Spread computed with $n-1$ in the denominator.
+\item[Satisficing] Accepting a ``good enough'' option rather than searching for the best.
+\item[Seed] A fixed random-number starting point; 20 seeds = 20 repeatable runs.
+\item[Selection effect] An apparent change produced because the chosen option was the one already estimated higher, partly by chance.
+\item[Spreading of alternatives] Rating the chosen option up and the rejected option down after a choice.
+\item[Staleness $\tau_a(t)$] Steps since option $a$ was last chosen.
+\item[Staleness cap $c$] Forcing a visit to any option unvisited for $c$ steps.
+\item[Target network] A slowly updated copy of the DQN that gives stable learning targets.
+\item[Tabular RL] One stored value per action (or state--action pair).
+\end{description}
+
+% =====================================================================
+\section{Skeleton --- Rewrite the Paper From This}
+
+\begin{enumerate}
+\item \textbf{Abstract}: RL and psychology are related, but post-decision and self-evaluative phenomena are under-studied mechanistically. Four biases; Free vs.\ Architectural. Two emerge from learning dynamics, two need a programmed asymmetric self-model. Dissonance on identical arms scales with decay; without decay only a selection effect remains. Calibration gap; exploration dilution and deferral; staleness linked to both Free biases and capping it removes the divergence; self-handicapping only with a miscalibrated self-model, cost-bounded; replay attenuates dissonance $\approx97\%$. Under 2{,}000 characters.
+\item \textbf{Introduction}: RL as framework (Sutton \& Barto); humans are biased (Kahneman); RL models the acquisition phase of disorders (Daw; Huys; Dolan); gap = post-decision and self-evaluative phases; the four phenomena with human anchors; seven contributions.
+\item \textbf{Background}: dopamine = TD error (Schultz); emergent-bias and computational-psychiatry precedents (Lefebvre, Bontrager, Nikishin, Nica, Dubey); the four human benchmarks; Free vs.\ Architectural defined, with the statement that Experiments 2--3 test a designed mechanism.
+\item \textbf{Methods preamble}: 20 seeds; mean $\pm$ sample SD; Cohen's $d$; $\alpha=0.1$; paired ($df=19$) vs.\ independent ($df=38$) tests; uncorrected $p$ with Holm--Bonferroni within experiments; deterministic experiments reported by magnitude and CI.
+\item \textbf{Experiment 1}: identical arms; near-tied; decay sweep; endogenous; Q-learning with decay; binding commitment; observer twin; excess divergence; results ($+1.326$, $t(19)=16.29$, $d=3.64$; end $+3.489$; zero-decay $+0.331$ selection effect; monotonic dose-response; endogenous $+0.263$; observer $\approx0$); Table I; Fig.~1.
+\item \textbf{Experiment 2}: $7\times7$ multi-task gridworld, 500 episodes; two tiers; asymmetric rule with $\kappa=0.2$; gap $+8.38\%$ vs.\ $-0.02\%$; Table II; Fig.~2; designed, not emergent.
+\item \textbf{Experiment 3}: handicap with penalty and 70\% buffer; anticipatory choice $\beta(1-C_{\text{global}})+R$ through a logistic; 34.8\% vs.\ 7.3\%; return 0.05 vs.\ 0.60; penalty sweep; $\beta$ robustness; Table III; model-based scoping.
+\item \textbf{Experiment 4}: near-tied $K$-bandits; $\epsilon_0=0.1$; entropy, latency, regret; satisficing opt-out; entropy $0.943\to0.718$; regret trend after Holm; latency ns; deferral $0.61\to0.86$; Table IV.
+\item \textbf{Synthesis}: staleness defined; $r=0.95$ (per-seed, Fisher $z$) and $r=0.82$ (pooled, partly between-condition); the intervention ($+3.489\to+1.605\to+0.461\to-0.031$); Fig.~3.
+\item \textbf{Human benchmarks}: four qualitative parallels with units stated; Fig.~4.
+\item \textbf{DQN}: architecture; reproducibility caveat; credit-assignment inertia and buffer ablation; dissonance $+0.11$ vs.\ $+3.44$ ($\approx97\%$), rejected value 1.51; Fig.~5.
+\item \textbf{ChoiceRoom}: procedural CNN environment; chance-corrected $d$; $0.41\to0.10$; regret triples; above chance; Fig.~6.
+\item \textbf{Discussion}: the careful claim; boundary conditions; three limitations; alignment hypotheses limited to small agents.
+\item \textbf{Reproducibility}: code link; seeds 0--19; \texttt{python run\_all.py}; settings in configuration classes; AI-assistance disclosure.
+\end{enumerate}
+
+\begin{note}{Final check before you present.}
+Without the paper open, you should be able to explain: what a prediction error is and why it matters for neuroscience; what binding commitment and the observer twin are for; why identical arms rule out true preferences but not the selection effect; why the no-decay control is $+0.33$ and not zero; how the staleness cap turns a correlation into causal evidence; why $\kappa=0.2$ creates an impostor and why that is designed rather than emergent; why self-handicapping is cost-bounded; why entropy \emph{falls} under choice overload; why replay removes dissonance in DQN; and what changed during revision. If any of those is fuzzy, reread that section.
+\end{note}
+
+\end{document}
