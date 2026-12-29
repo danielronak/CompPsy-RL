@@ -21,12 +21,7 @@
 
 \renewcommand{\IEEEkeywordsname}{Keywords}
 
-\hypersetup{
-    colorlinks=true,
-    linkcolor=blue!70!black,
-    citecolor=blue!70!black,
-    urlcolor=blue!70!black
-}
+\hypersetup{hidelinks}
 
 \title{Computational Analogues of Post-Decision and Self-Evaluative Biases in Reinforcement Learning Agents}
 
@@ -52,12 +47,7 @@ avinash.tandle@nmims.edu}}
 \maketitle
 
 \begin{abstract}
-Reinforcement learning (RL) and behavioral psychology are closely related, but post-decision and self-evaluative phenomena have received less attention from a mechanistic RL perspective.
-We investigate whether four well-recognized human biases (Cognitive Dissonance, Impostor Syndrome, Self-Handicapping, and Choice Overload) can emerge in RL agents without placing the bias into the reward function, distinguishing Free biases that arise from standard learning dynamics from Architectural biases that require explicit metacognitive structure.
-
-Cognitive dissonance and choice overload emerge from the learning dynamics, while the other two appear only when a self-model with an explicitly asymmetric update is built in. After committing to one of two identical alternatives, Q-learning agents develop a post-decision value divergence that scales monotonically with memory decay; without decay only a small selection effect remains. Agents given the asymmetric confidence-update rule reported in human studies develop a persistent calibration gap absent in symmetric controls. Expanding near-tied action spaces collapses normalized policy entropy, which reflects exploration dilution rather than uniform indecision. With a safe opt-out, agents defer commitment more as options grow, qualitatively resembling the human commitment collapse. Both Free biases are linked to action-visitation staleness, and directly capping staleness removes the divergence. Self-handicapping emerges only when agents anticipate failure from a miscalibrated self-model: competent agents then sabotage their own reward to protect their self-image, bounded by the handicap's cost. In Deep Q-Networks, lossless experience replay strongly attenuates cognitive dissonance, by about 97\% relative to tabular agents.
-
-These findings offer a candidate mechanistic account of how signatures resembling human cognitive distortions can emerge in small RL agents, and identify when they do and do not appear.
+Reinforcement learning (RL) and behavioral psychology are closely related, but post-decision and self-evaluative phenomena have received less attention from a mechanistic RL perspective. We investigate whether four well-recognized human biases (Cognitive Dissonance, Impostor Syndrome, Self-Handicapping, and Choice Overload) can emerge in RL agents without placing the bias into the reward function, distinguishing Free biases that arise from standard learning dynamics from Architectural biases that require explicit metacognitive structure. Cognitive dissonance and choice overload emerge from the learning dynamics, while the other two appear only when a self-model with an explicitly asymmetric update is built in. After committing to one of two identical alternatives, Q-learning agents develop a post-decision value divergence that scales monotonically with memory decay; without decay only a small selection effect remains. Agents given the asymmetric confidence-update rule reported in human studies develop a persistent calibration gap absent in symmetric controls. Expanding near-tied action spaces collapses normalized policy entropy, which reflects exploration dilution rather than uniform indecision. With a safe opt-out, agents defer commitment more as options grow, qualitatively resembling the human commitment collapse. Both Free biases are linked to action-visitation staleness, and directly capping staleness removes the divergence. Self-handicapping emerges only when agents anticipate failure from a miscalibrated self-model: competent agents then sabotage their own reward to protect their self-image, bounded by the handicap's cost. In Deep Q-Networks, lossless experience replay strongly attenuates cognitive dissonance, by about 97\% relative to tabular agents. These findings offer a candidate mechanistic account of how signatures resembling human cognitive distortions can emerge in small RL agents, and identify when they do and do not appear.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -265,7 +255,7 @@ We propose that Cognitive Dissonance and Choice Overload share a common root. De
 
 \subsection{Human Benchmark Comparison}
 
-The agents' behavior parallels published human data in direction across all four experiments (Fig.~\ref{fig:human_benchmarks}). These comparisons are qualitative: units, tasks, and populations differ, and several agent magnitudes depend on free parameters, so numerical proximity is not quantitative equivalence. RL divergence at 100 steps ($+1.39\pm0.33$ in committed agents vs.\ $+0.06\pm0.34$ in observers, in Q-value units) has the same sign as Brehm's (1956) human rating spread ($+0.81\pm0.60$, in rating-scale points); the $+8.38\%$ calibration gap has the same sign as the underconfidence pattern of Katyal et al.~\cite{katyal2025distorted}. The fall in commitment from $39\%$ to $14\%$ parallels that of Iyengar and Lepper~\cite{iyengar2000choice}. The self-handicapping ratio ($4.77\times$ RL vs.\ $5.4\times$ human) is of similar order to that of Berglas and Jones~\cite{berglas1978drug}.
+The agents' behavior parallels published human data in direction across all four experiments (Fig.~\ref{fig:human_benchmarks}). These comparisons are qualitative: units, tasks, and populations differ, and several agent magnitudes depend on free parameters, so numerical proximity is not quantitative equivalence. RL divergence at 100 steps ($+1.39\pm0.33$ in committed agents vs.\ $+0.06\pm0.34$ in observers, in Q-value units) has the same sign as Brehm's~\cite{brehm1956postdecision} human rating spread ($+0.81\pm0.60$, in rating-scale points); the $+8.38\%$ calibration gap has the same sign as the underconfidence pattern of Katyal et al.~\cite{katyal2025distorted}. The fall in commitment from $39\%$ to $14\%$ parallels that of Iyengar and Lepper~\cite{iyengar2000choice}. The self-handicapping ratio ($4.77\times$ RL vs.\ $5.4\times$ human) is of similar order to that of Berglas and Jones~\cite{berglas1978drug}.
 
 \begin{figure*}[t]
 \centering
