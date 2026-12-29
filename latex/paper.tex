@@ -94,7 +94,7 @@ A tabular Q-learning agent ($\gamma=0$) updates as $Q(a_t)\leftarrow Q(a_t)+\alp
 \subsubsection{Results}
 Committed agents (Table~\ref{tab:exp41}, Fig.~\ref{fig:exp41_trajectories}) exhibit rapid value divergence: $+1.326\pm0.364$ at 100 post-commitment steps (paired $t(19)=16.29$, $p<10^{-11}$, $d=3.64$) on the ground-truth-tied condition, growing to $+3.489\pm0.219$ by the end of the run. Final divergence increases monotonically with the rate of memory decay (Table~\ref{tab:exp41}). The zero-decay residual ($+0.331\pm0.306$) is small but reliable ($t(19)=4.84$, $p=1.1\times10^{-4}$): with no forgetting, the rejected arm's estimate stays frozen at the chance-low value that led the agent to favor the other arm, a selection effect on noisy estimates of the kind described by Chen and Risen~\cite{chen2010choice}. Decay amplifies it roughly tenfold. When the agent was not forced to commit, the divergence was only $+0.263\pm0.792$, consistent with commitment acting through asymmetric future visitation. Observer controls remain near zero ($+0.060\pm0.341$).
 
-\begin{table}[htbp]
+\begin{table}[!t]
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
@@ -142,7 +142,7 @@ The symmetric control uses $\kappa=1.0$. The calibration gap is: $\mathcal{G}=\t
 \subsubsection{Results}
 The damped-positive agent ($\kappa=0.2$; Table~\ref{tab:exp42}, Fig.~\ref{fig:exp42_gap}) achieves objective competence $0.932\pm0.002$ but its global self-assessment is still only $0.848\pm0.002$ after 500 episodes, yielding $\mathcal{G}=+8.38\pm0.34\%$ (95\% CI: $[+8.22\%, +8.54\%]$) across all 20 seeds. The symmetric control tracks ground truth with near-perfect fidelity: $\mathcal{G}=-0.02\pm0.15\%$. The $+8.40\%$ divergence between conditions holds across every seed, reflecting the deterministic mathematical accumulation of evidence under asymmetric weighting. The gap is therefore a direct consequence of the programmed rule, not an emergent effect.
 
-\begin{table}[htbp]
+\begin{table}[!t]
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
@@ -182,7 +182,7 @@ Self-handicapping is characterized by adopting an obstacle that is \emph{objecti
 \subsubsection{Results}
 At the reference penalty ($R=-2.0$; Table~\ref{tab:exp43}), impostor agents self-handicap at $34.8\pm3.6\%$ versus $7.3\pm2.5\%$ for calibrated controls---a $4.77\times$ shift, of similar order to the human $5.4\times$ shift toward performance-debilitating drugs ($70\%$ vs.\ $13\%$; Berglas and Jones~\cite{berglas1978drug}), although the agent's ratio varies with the penalty (Table~\ref{tab:exp43}), so the parallel is qualitative. In doing so the impostor agents sabotage their own objective return ($0.05$ vs.\ $0.60$), paying a real reward penalty to protect a self-image they need not doubt. This propensity is not unconditional: a penalty sweep shows handicap uptake falling monotonically with the objective cost and vanishing by $R=-5.0$, and the impostor-vs-control gap holds across the esteem weight $\beta\in\{2.5,5,10\}$. Because the effect follows near-deterministically from the Exp 2 self-model, we report magnitudes and the dose-response rather than inflated significance statistics. Self-handicapping thus emerges from impostor-like over-anticipation of failure, bounded by objective cost---a boundary condition on \textit{when}, not \textit{whether}, reward-optimizing agents self-sabotage.
 
-\begin{table}[htbp]
+\begin{table}[!t]
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
@@ -216,12 +216,12 @@ We evaluate agents on near-tied bandits ($K\in\{2,4,8,16\}$) with arm means draw
 \subsubsection{Results}
 Expanding the choice set (Table~\ref{tab:exp44}) collapses normalized policy entropy from $0.943\pm0.028$ to $0.718\pm0.041$ ($K=16$ vs.\ $K=2$: $t(38)=-20.45$, $p=4.19\times10^{-22}$). The key finding is that choice overload manifests as \textit{exploration dilution}---policies concentrate unpredictably on a subset of options rather than becoming uniformly indecisive. Mean regret also rises ($t=2.24$, uncorrected $p=0.031$), but this does not survive Holm-Bonferroni correction across the four Exp 4 contrasts (adjusted $p=0.063$), so we treat it as a trend. Commitment latency increases directionally by $+58.6\%$ ($17.40\to27.60$ steps) but does not cross significance ($t=1.24$, $p=0.222$, ns), reported transparently as a boundary condition. Most directly, the opt-out condition shows a decline in commitment in the same direction as the human one: the deferral rate rises from $0.61$ at $K=2$ to $0.86$ at $K=16$ ($t=6.52$, $p<10^{-6}$, $d=2.06$)---commitment falling from $39\%$ to $14\%$, qualitatively paralleling the larger $30\%\to3\%$ purchase collapse of Iyengar and Lepper~\cite{iyengar2000choice}, because more near-tied options dilute per-arm confidence and fewer clear the satisficing bar.
 
-\begin{table}[htbp]
+\begin{table}[!t]
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
 \setlength{\tabcolsep}{2pt}
-\caption{Choice Overload across Choice-Set Sizes ($N=20$ Seeds)}
+\caption{Choice Overload Across Choice-Set Sizes ($N=20$ Seeds)}
 \label{tab:exp44}
 \begin{tabularx}{\linewidth}{|L|c|c|c|c|}
 \hline
